@@ -1,12 +1,15 @@
 // ============================================================================
-// Stage 2: Skill Schema (Constraints & Indexes)
+// Stage 2: Taxonomy Group Schema (Constraints & Indexes)
 // ============================================================================
 
-CREATE CONSTRAINT skill_uri_unique IF NOT EXISTS
-FOR (s:Skill) REQUIRE s.uri IS UNIQUE;
+CREATE CONSTRAINT isco_group_uri_unique IF NOT EXISTS
+FOR (g:ISCOGroup) REQUIRE g.uri IS UNIQUE;
 
-CREATE INDEX skill_label_idx IF NOT EXISTS
-FOR (s:Skill) ON (s.preferredLabel);
+CREATE CONSTRAINT skill_group_uri_unique IF NOT EXISTS
+FOR (g:SkillGroup) REQUIRE g.uri IS UNIQUE;
 
-CREATE INDEX skill_type_idx IF NOT EXISTS
-FOR (s:Skill) ON (s.skillType);
+CREATE INDEX isco_group_code_idx IF NOT EXISTS
+FOR (g:ISCOGroup) ON (g.code);
+
+CREATE INDEX skill_group_code_idx IF NOT EXISTS
+FOR (g:SkillGroup) ON (g.code);

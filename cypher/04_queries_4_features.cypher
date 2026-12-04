@@ -1,5 +1,5 @@
 // ============================================================================
-// Stage 3: Skill Gap Analysis & Related Skill Queries
+// Stage 3: Career Exploration & Career Path Exploration Cypher Queries
 // ============================================================================
 :param targetOccupationLabel => 'software developer';
 :param targetOccupationUri => 'http://data.europa.eu/esco/occupation/f2b15a0e-e65a-438a-affb-29b9d50b77d1';
@@ -7,42 +7,57 @@
 :param userSkillLabels => ['computer programming', 'SQL', 'Python (computer programming)', 'ICT debugging tools', 'use software design patterns'];
 
 // ----------------------------------------------------------------------------
-// FEATURE 3 (Zaky): Skill Gap Analysis & Related Skill Recommendation
+// FEATURE 1 (Naufaldi): Career Exploration & ISCO Hierarchy
 // ----------------------------------------------------------------------------
 
-// Query 3A: Prioritized skill gap breakdown (OWNED vs MISSING) with related skills
-MATCH (u:Skill)
-WHERE u.preferredLabel IN $userSkillLabels
-WITH collect(DISTINCT u.uri) AS userSkillUris
-MATCH (o:Occupation {uri: $targetOccupationUri})-[r:REQUIRES_SKILL]->(s:Skill)
-WITH o, s, r,
-     CASE WHEN s.uri IN userSkillUris THEN 'OWNED' ELSE 'MISSING' END AS status
-OPTIONAL MATCH (s)-[:RELATED_SKILL]-(rel:Skill)
-RETURN s.preferredLabel AS skill,
+// Query 1A: Required skills for a target occupation ordered from essential to optional
+MATCH (o:Occupation)-[r:REQUIRES_SKILL]->(s:Skill)
+WHERE toLower(o.preferredLabel) = toLower($targetOccupationLabel)
+RETURN o.preferredLabel AS occupation,
+       o.code AS iscoCode,
+       s.preferredLabel AS skill,
        s.skillType AS skillType,
+       s.reuseLevel AS reuseLevel,
        r.relationType AS requirement,
-       r.weight AS weight,
-       status,
-       collect(DISTINCT rel.preferredLabel)[0..5] AS relatedSkills
-ORDER BY status ASC, r.weight DESC, skill ASC
-LIMIT 30;
+       r.weight AS weight
+ORDER BY r.weight DESC, s.preferredLabel ASC
+LIMIT 25;
 
-// Query 3B: Skill Coverage and Weighted Coverage summary
-MATCH (u:Skill)
-WHERE u.preferredLabel IN $userSkillLabels
-WITH collect(DISTINCT u.uri) AS userSkillUris
-MATCH (o:Occupation {uri: $targetOccupationUri})-[r:REQUIRES_SKILL]->(s:Skill)
-WITH o,
-     count(s) AS totalRequired,
-     sum(r.weight) AS totalWeight,
-     sum(CASE WHEN s.uri IN userSkillUris THEN 1 ELSE 0 END) AS ownedCount,
-     sum(CASE WHEN NOT (s.uri IN userSkillUris) AND r.relationType = 'essential' THEN 1 ELSE 0 END) AS missingEssential,
-     sum(CASE WHEN NOT (s.uri IN userSkillUris) AND r.relationType = 'optional' THEN 1 ELSE 0 END) AS missingOptional,
-     sum(CASE WHEN s.uri IN userSkillUris THEN r.weight ELSE 0.0 END) AS ownedWeight
-RETURN o.preferredLabel AS targetOccupation,
-       totalRequired,
-       ownedCount,
-       missingEssential,
-       missingOptional,
-       round(toFloat(ownedCount) / totalRequired * 100, 2) AS skillCoveragePct,
-       round(ownedWeight / totalWeight * 100, 2) AS weightedCoveragePct;
+// Query 1B: Competency summary statistics for a target occupation
+MATCH (o:Occupation)-[r:REQUIRES_SKILL]->(s:Skill)
+WHERE toLower(o.preferredLabel) = toLower($targetOccupationLabel)
+RETURN o.preferredLabel AS occupation,
+       o.code AS iscoCode,
+       count(s) AS totalSkills,
+       sum(CASE WHEN r.relationType = 'essential' THEN 1 ELSE 0 END) AS essentialCount,
+       sum(CASE WHEN r.relationType = 'optional' THEN 1 ELSE 0 END) AS optionalCount,
+       sum(r.weight) AS totalWeight;
+
+// Query 1C: Upward BROADER_THAN taxonomy traversal to parent ISCOGroup nodes
+MATCH path = (o:Occupation)-[:BROADER_THAN*1..5]->(g:ISCOGroup)
+WHERE toLower(o.preferredLabel) = toLower($targetOccupationLabel)
+RETURN o.preferredLabel AS occupation,
+       [n IN nodes(path) | coalesce(n.code, '') + ' ' + n.preferredLabel] AS hierarchyChain
+ORDER BY length(path) DESC
+LIMIT 1;
+
+// ----------------------------------------------------------------------------
+// FEATURE 4 (Naufaldi): Career Path Exploration (Multi-Hop Cypher Traversal)
+// ----------------------------------------------------------------------------
+
+// Query 4A: Shared bridge skills between two ICT occupations
+MATCH (o1:Occupation {uri: $targetOccupationUri})-[r1:REQUIRES_SKILL]->(s:Skill)
+      <-[r2:REQUIRES_SKILL]-(o2:Occupation {uri: $targetOccupationUriB})
+RETURN o1.preferredLabel AS fromOccupation,
+       o2.preferredLabel AS toOccupation,
+       count(DISTINCT s) AS sharedSkills,
+       sum(CASE WHEN r1.relationType = 'essential' AND r2.relationType = 'essential' THEN 1 ELSE 0 END) AS bothEssential,
+       collect(DISTINCT CASE WHEN r1.relationType = 'essential' AND r2.relationType = 'essential' THEN s.preferredLabel END)[0..10] AS sampleCoreBridges;
+
+// Query 4B: Conceptual shortestPath traversal through Skill and RELATED_SKILL nodes
+MATCH (start:Occupation), (goal:Occupation)
+WHERE toLower(start.preferredLabel) = 'ict network engineer'
+  AND toLower(goal.preferredLabel) = 'cyber incident responder'
+MATCH path = shortestPath((start)-[:REQUIRES_SKILL|RELATED_SKILL*1..6]-(goal))
+RETURN [n IN nodes(path) | labels(n)[0] + ': ' + n.preferredLabel] AS careerPath,
+       length(path) AS hops;

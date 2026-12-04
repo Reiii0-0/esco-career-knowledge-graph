@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" href="data:," />
-  <title>ESCO Career Knowledge Graph Explorer — Skill Gap</title>
+  <title>ESCO Career Knowledge Graph Explorer — Exploration &amp; Path</title>
   <style>
     :root {
       --bg: #fafafa;
@@ -14,10 +14,9 @@
       --ink: #111827;
       --muted: #52525b;
       --accent: #2563eb;
+      --accent-soft: #eff6ff;
       --essential: #059669;
       --essential-soft: #ecfdf5;
-      --missing: #b45309;
-      --missing-soft: #fffbeb;
       --radius: 10px;
     }
     * { box-sizing: border-box; }
@@ -36,6 +35,29 @@
     }
     h1 { margin: 0 0 4px; font-size: 1.45rem; font-weight: 650; letter-spacing: -0.02em; }
     .subtitle { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 0.82rem; color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--essential); }
+    .tabs {
+      display: inline-flex; gap: 4px; padding: 4px;
+      background: var(--surface-muted); border-radius: var(--radius);
+      border: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .tab-btn {
+      border: 0; background: transparent; color: var(--muted);
+      font: inherit; font-size: 0.88rem; font-weight: 550;
+      padding: 8px 14px; border-radius: 7px; cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--surface); color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
     .card {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: var(--radius); padding: 18px 20px; margin-bottom: 16px;
@@ -69,9 +91,14 @@
     }
     .badge-essential { background: var(--essential-soft); color: var(--essential); }
     .badge-optional { background: var(--surface-muted); color: var(--muted); }
-    .badge-missing { background: var(--missing-soft); color: var(--missing); }
+    .chain { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.84rem; }
+    .chain-node {
+      padding: 4px 10px; background: var(--accent-soft); color: var(--accent);
+      border-radius: 6px; font-weight: 550;
+    }
+    .svg-wrap { width: 100%; overflow-x: auto; padding: 8px 0; }
     table { width: 100%; border-collapse: collapse; font-size: 0.87rem; font-variant-numeric: tabular-nums; }
-    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
     th { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
     .empty-note { color: var(--muted); font-size: 0.9rem; }
   </style>
@@ -81,25 +108,49 @@
     <header>
       <div>
         <h1>ESCO Career Knowledge Graph Explorer</h1>
-        <p class="subtitle">Skill Gap Analysis &amp; Related Skill Suggestions (ISCO 25xx and 35xx)</p>
+        <p class="subtitle">Career Exploration &amp; Pathfinding module (ISCO 25xx and 35xx)</p>
+      </div>
+      <div class="status-pill" id="health-pill">
+        <span class="dot"></span>
+        <span id="health-text">Connecting to Neo4j...</span>
       </div>
     </header>
 
-    <section id="tab-gap" class="panel active" role="tabpanel">
+    <div class="tabs" role="tablist" aria-label="Explorer views">
+      <button class="tab-btn" role="tab" aria-selected="true" data-tab="explore">Career Exploration</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="path">Career Path</button>
+    </div>
+
+    <datalist id="occ-options"></datalist>
+
+    <section id="tab-explore" class="panel active" role="tabpanel">
       <div class="card">
         <div class="controls">
           <div class="field">
-            <label for="gap-occ-input">Target ICT occupation</label>
-            <input id="gap-occ-input" value="software developer" />
+            <label for="explore-input">Target ICT occupation</label>
+            <input id="explore-input" list="occ-options" value="software developer" />
           </div>
-          <div class="field">
-            <label for="gap-skills-input">Current skills (comma-separated)</label>
-            <input id="gap-skills-input" value="computer programming, SQL, Python (computer programming), ICT debugging tools, use software design patterns" />
-          </div>
-          <button class="btn-primary" id="gap-btn">Analyze gap</button>
+          <button class="btn-primary" id="explore-btn">Inspect profile</button>
         </div>
       </div>
-      <div id="gap-output"></div>
+      <div id="explore-output"></div>
+    </section>
+
+    <section id="tab-path" class="panel" role="tabpanel">
+      <div class="card">
+        <div class="controls">
+          <div class="field">
+            <label for="path-from-input">Origin occupation</label>
+            <input id="path-from-input" list="occ-options" value="ICT network engineer" />
+          </div>
+          <div class="field">
+            <label for="path-to-input">Destination occupation</label>
+            <input id="path-to-input" list="occ-options" value="cyber incident responder" />
+          </div>
+          <button class="btn-primary" id="path-btn">Trace path</button>
+        </div>
+      </div>
+      <div id="path-output"></div>
     </section>
   </div>
 
@@ -112,47 +163,75 @@
         .replace(/"/g, "&quot;");
     }
 
-    function parseSkills(raw) {
-      return raw.split(",").map((s) => s.trim()).filter(Boolean);
-    }
-
-    async function apiPost(url, payload) {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
+    async function apiGet(url) {
+      const res = await fetch(url);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed");
       return data;
     }
 
-    async function runGap() {
-      const occupation = document.getElementById("gap-occ-input").value.trim();
-      const skills = parseSkills(document.getElementById("gap-skills-input").value);
-      const out = document.getElementById("gap-output");
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.setAttribute("aria-selected", "false"));
+        btn.setAttribute("aria-selected", "true");
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        document.getElementById(`tab-${target}`).classList.add("active");
+      });
+    });
+
+    async function loadInit() {
       try {
-        const data = await apiPost("/api/gap", { occupation, skills });
+        const health = await apiGet("/api/health");
+        document.getElementById("health-text").textContent =
+          `Neo4j online: ${health.occ} occupations (${health.ictOcc} ICT, ${health.ictSkill} ICT skills)`;
+        const meta = await apiGet("/api/metadata");
+        document.getElementById("occ-options").innerHTML = meta.occupations
+          .map((o) => `<option value="${escapeHtml(o.label)}"></option>`)
+          .join("");
+      } catch (err) {
+        document.getElementById("health-text").textContent = `Connection error: ${err.message}`;
+      }
+    }
+
+    async function runExplore() {
+      const occ = document.getElementById("explore-input").value.trim();
+      const out = document.getElementById("explore-output");
+      try {
+        const data = await apiGet(`/api/explore?occupation=${encodeURIComponent(occ)}`);
         const s = data.summary;
         out.innerHTML = `
           <div class="metrics-grid">
-            <div class="metric-box"><div class="metric-label">Target Occupation</div><div class="metric-value" style="font-size:1rem">${escapeHtml(s.targetOccupation)}</div></div>
-            <div class="metric-box"><div class="metric-label">Owned / Required</div><div class="metric-value">${s.ownedCount} / ${s.totalRequired}</div></div>
-            <div class="metric-box"><div class="metric-label">Missing Essential</div><div class="metric-value">${s.missingEssential}</div></div>
-            <div class="metric-box"><div class="metric-label">Skill Coverage</div><div class="metric-value">${s.skillCoveragePct}%</div></div>
-            <div class="metric-box"><div class="metric-label">Weighted Coverage</div><div class="metric-value">${s.weightedCoveragePct}%</div></div>
+            <div class="metric-box"><div class="metric-label">ISCO Code</div><div class="metric-value">${escapeHtml(s.iscoCode)}</div></div>
+            <div class="metric-box"><div class="metric-label">Total Skills</div><div class="metric-value">${s.totalSkills}</div></div>
+            <div class="metric-box"><div class="metric-label">Essential / Optional</div><div class="metric-value">${s.essentialCount} / ${s.optionalCount}</div></div>
+            <div class="metric-box"><div class="metric-label">Louvain Community</div><div class="metric-value">#${s.communityId}</div></div>
+            <div class="metric-box"><div class="metric-label">GDS Closeness</div><div class="metric-value">${s.closeness}</div></div>
           </div>
           <div class="card">
-            <div class="metric-label">Prioritized Skill Gap List (Showing first 30 items)</div>
+            <div class="metric-label">ISCO Taxonomy Chain</div>
+            <div class="chain">${data.hierarchy.map((n) => `<span class="chain-node">${escapeHtml(n)}</span>`).join("<span>&rarr;</span>")}</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Top Similar Occupations (Jaccard)</div>
             <table>
-              <thead><tr><th>Skill</th><th>Requirement</th><th>Status</th><th>Related Skills</th></tr></thead>
+              <thead><tr><th>Occupation</th><th>ISCO</th><th>Shared Skills</th><th>Jaccard</th></tr></thead>
               <tbody>
-                ${data.items.slice(0, 30).map((r) => `
+                ${data.similar.map((r) => `<tr><td>${escapeHtml(r.occupation)}</td><td>${escapeHtml(r.iscoCode)}</td><td>${r.sharedCount}</td><td>${r.jaccard}</td></tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+          <div class="card">
+            <div class="metric-label">Required Competencies (Showing first 25 of ${data.skills.length})</div>
+            <table>
+              <thead><tr><th>Skill</th><th>Type</th><th>Requirement</th><th>Weight</th></tr></thead>
+              <tbody>
+                ${data.skills.slice(0, 25).map((r) => `
                   <tr>
                     <td>${escapeHtml(r.skill)}</td>
+                    <td>${escapeHtml(r.skillType)}</td>
                     <td><span class="badge ${r.requirement === 'essential' ? 'badge-essential' : 'badge-optional'}">${escapeHtml(r.requirement)}</span></td>
-                    <td><span class="badge ${r.status === 'OWNED' ? 'badge-essential' : 'badge-missing'}">${escapeHtml(r.status)}</span></td>
-                    <td>${r.relatedSkills.map(escapeHtml).join(", ") || "-"}</td>
+                    <td>${r.weight.toFixed(1)}</td>
                   </tr>`).join("")}
               </tbody>
             </table>
@@ -163,8 +242,70 @@
       }
     }
 
-    document.getElementById("gap-btn").addEventListener("click", runGap);
-    runGap();
+    function renderPathSvg(nodes) {
+      const boxW = 180;
+      const halfW = boxW / 2;
+      const pitch = 240;
+      const width = Math.max(520, nodes.length * pitch);
+      const height = 110;
+      const offsetX = Math.max(0, (width - nodes.length * pitch) / 2);
+      const items = nodes.map((n, idx) => {
+        const x = Math.round(offsetX + idx * pitch + pitch / 2);
+        const fill = n.kind === "Skill" || n.kind === "ICTSkill" ? "#ecfdf5" : "#eff6ff";
+        const stroke = n.kind === "Skill" || n.kind === "ICTSkill" ? "#059669" : "#2563eb";
+        const shortLabel = n.label.length > 26 ? n.label.slice(0, 24) + ".." : n.label;
+        const nextX = Math.round(offsetX + (idx + 1) * pitch + pitch / 2);
+        const line = idx < nodes.length - 1
+          ? `<line x1="${x + halfW}" y1="52" x2="${nextX - halfW}" y2="52" stroke="#71717a" stroke-width="1.75" />`
+          : "";
+        return `
+          ${line}
+          <rect x="${x - halfW}" y="26" width="${boxW}" height="52" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5" />
+          <text x="${x}" y="48" text-anchor="middle" font-size="11" font-weight="600" fill="#111827">${escapeHtml(shortLabel)}</text>
+          <text x="${x}" y="66" text-anchor="middle" font-size="10" fill="#52525b">${escapeHtml(n.kind)}</text>
+        `;
+      }).join("");
+      return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${items}</svg>`;
+    }
+
+    async function runPath() {
+      const from = document.getElementById("path-from-input").value.trim();
+      const to = document.getElementById("path-to-input").value.trim();
+      const out = document.getElementById("path-output");
+      try {
+        const data = await apiGet(`/api/path?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+        const bp = data.bipartiteShortestPath;
+        const gds = data.gdsWeightedPath;
+        const shared = data.sharedSummary;
+        out.innerHTML = `
+          <div class="metrics-grid">
+            <div class="metric-box"><div class="metric-label">Bipartite Shortest Hops</div><div class="metric-value">${bp.hops}</div></div>
+            <div class="metric-box"><div class="metric-label">Direct Shared Skills</div><div class="metric-value">${shared ? shared.sharedSkills : 0}</div></div>
+            <div class="metric-box"><div class="metric-label">Shared Essential</div><div class="metric-value">${shared ? shared.bothEssential : 0}</div></div>
+            <div class="metric-box"><div class="metric-label">GDS Transition Cost</div><div class="metric-value">${gds ? gds.inverseSharedDistance : "-"}</div></div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Bipartite Conceptual Path</div>
+            <div class="svg-wrap">${renderPathSvg(bp.nodes)}</div>
+          </div>
+          ${gds ? `
+          <div class="card">
+            <div class="metric-label">GDS Monopartite Occupation Transition Path</div>
+            <div class="chain">${gds.occupations.map((n) => `<span class="chain-node">${escapeHtml(n)}</span>`).join("<span>&rarr;</span>")}</div>
+          </div>` : ""}
+        `;
+      } catch (err) {
+        out.innerHTML = `<div class="card empty-note">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    document.getElementById("explore-btn").addEventListener("click", runExplore);
+    document.getElementById("path-btn").addEventListener("click", runPath);
+
+    loadInit().then(() => {
+      runExplore();
+      runPath();
+    });
   </script>
 </body>
 </html>
