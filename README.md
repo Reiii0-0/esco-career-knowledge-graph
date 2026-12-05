@@ -21,13 +21,14 @@ All three members executed all four KBE phases (Acquisition, Representation, Inf
 ├── .gitignore
 ├── README.md
 ├── docker-compose.yml               # Neo4j 5 + GDS 2.13.14 container setup
-├── run_cypher.sh                    # Helper to run Cypher files inside Docker
+├── run_cypher.sh                    # Bash helper to run Cypher files inside Docker
 ├── app/
 │   ├── server.py                    # Zero-dependency HTTP API wrapping Neo4j
 │   └── index.html                   # Four-tab Career Explorer web interface
 ├── scripts/
 │   ├── neo4j_client.py              # Shared Neo4j Transactional HTTP Cypher client
 │   ├── prepare_esco_csv.py          # Stage 1: ESCO v1.2.1 extraction & deduplication
+│   ├── run_cypher.py                # Cross-platform Cypher runner (Windows & Linux)
 │   ├── verify_neo4j_platform.py     # Stage 5: 4-layer live Neo4j verification
 │   └── test_e2e_stages_1_to_7.py    # Stages 1-7 automated end-to-end test suite
 ├── data/
@@ -65,22 +66,24 @@ All three members executed all four KBE phases (Acquisition, Representation, Inf
 - Python 3.10+ (stdlib only, no third-party Python packages required)
 - Typst CLI (only if recompiling `docs/report/main.typ`)
 
-### Reproduce Stages 1 to 7
+### Reproduce Stages 1 to 7 (Linux, macOS, and Windows)
+
+Use `python` instead of `python3` on Windows if `python3` is not aliased. These commands work in Linux Bash, macOS Terminal, and Windows PowerShell or CMD (`./run_cypher.sh` remains available for Bash users).
 
 ```bash
 # 1. Start Neo4j 5 with Graph Data Science
 docker compose up -d
 
 # 2. Apply schema, import full ESCO graph, and verify integrity (Stage 2)
-./run_cypher.sh cypher/01_schema.cypher
-./run_cypher.sh cypher/02_import_full.cypher
-./run_cypher.sh cypher/03_verify_integrity.cypher
+python3 scripts/run_cypher.py cypher/01_schema.cypher
+python3 scripts/run_cypher.py cypher/02_import_full.cypher
+python3 scripts/run_cypher.py cypher/03_verify_integrity.cypher
 
 # 3. Run the 4-feature Cypher queries (Stage 3)
-./run_cypher.sh cypher/04_queries_4_features.cypher
+python3 scripts/run_cypher.py cypher/04_queries_4_features.cypher
 
 # 4. Run GDS projections and 8 topology metrics (Stage 4)
-./run_cypher.sh cypher/05_gds_analysis.cypher
+python3 scripts/run_cypher.py cypher/05_gds_analysis.cypher
 
 # 5. Run live 4-layer Neo4j verification and profile evaluation (Stage 5)
 python3 scripts/verify_neo4j_platform.py

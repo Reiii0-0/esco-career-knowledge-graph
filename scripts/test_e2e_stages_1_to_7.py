@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -57,7 +59,47 @@ class StageCheck:
 
 
 def run_cmd(cmd: list[str], cwd: Path = ROOT_DIR, timeout: int = 90) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, check=False, timeout=timeout)
+    return subprocess.run(
+        cmd,
+        cwd=cwd,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        check=False,
+        timeout=timeout,
+    )
+
+
+def run_cypher(cypher_rel_path: str) -> subprocess.CompletedProcess[str]:
+    return run_cmd([sys.executable, "scripts/run_cypher.py", cypher_rel_path])
+
+
+def find_browser_executable() -> Path | None:
+    candidates = [
+        Path("/opt/brave-bin/brave"),
+        Path("C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe"),
+    ]
+    if local_app_data := os.environ.get("LOCALAPPDATA"):
+        candidates.append(Path(local_app_data) / "BraveSoftware/Brave-Browser/Application/brave.exe")
+    for path in candidates:
+        if path.is_file():
+            return path
+    for name in ("brave", "brave-browser", "google-chrome", "chromium"):
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+    return None
+
+
+def count_pdf_pages(pdf_path: Path) -> int:
+    if shutil.which("pdfinfo"):
+        info = run_cmd(["pdfinfo", str(pdf_path)])
+        m = re.search(r"Pages:\s+(\d+)", info.stdout)
+        if m:
+            return int(m.group(1))
+    raw = pdf_path.read_bytes()
+    return len(re.findall(rb"/Type\s*/Page\b(?!s)", raw))
 
 
 def free_port() -> int:
@@ -112,9 +154,9 @@ def check_stage1() -> StageCheck:
 
 
 def check_stage2() -> StageCheck:
-    p1 = run_cmd(["./run_cypher.sh", "cypher/01_schema.cypher"])
-    p2 = run_cmd(["./run_cypher.sh", "cypher/03_verify_integrity.cypher"])
-    out = p2.stdout
+    p1 = run_cypher("cypher/01_schema.cypher")
+    p2 = run_cypher("cypher/03_verify_integrity.cypher")
+    out = p2.stdout.replace("\r\n", "\n")
     ok = (
         p1.returncode == 0
         and p2.returncode == 0
@@ -131,8 +173,8 @@ def check_stage2() -> StageCheck:
 
 
 def check_stage3() -> StageCheck:
-    p = run_cmd(["./run_cypher.sh", "cypher/04_queries_4_features.cypher"])
-    out = p.stdout
+    p = run_cypher("cypher/04_queries_4_features.cypher")
+    out = p.stdout.replace("\r\n", "\n")
     ok = (
         p.returncode == 0
         and '"software developer", "2512.4", 108, 24, 84, 66.0' in out
@@ -149,8 +191,8 @@ def check_stage3() -> StageCheck:
 
 
 def check_stage4() -> StageCheck:
-    p = run_cmd(["./run_cypher.sh", "cypher/05_gds_analysis.cypher"])
-    out = p.stdout
+    p = run_cypher("cypher/05_gds_analysis.cypher")
+    out = p.stdout.replace("\r\n", "\n")
     ok = (
         p.returncode == 0
         and '"ictBipartiteDir", 1255, 5959' in out
@@ -167,7 +209,7 @@ def check_stage4() -> StageCheck:
 
 
 def check_stage5() -> StageCheck:
-    p = run_cmd(["python3", "scripts/verify_neo4j_platform.py"])
+    p = run_cmd([sys.executable, "scripts/verify_neo4j_platform.py"])
     eval_data = json.loads((ROOT_DIR / "results" / "stage5_evaluation.json").read_text(encoding="utf-8"))
     verdicts = {c["claim_id"]: c["verdict"] for c in eval_data["claims"]}
     ok = p.returncode == 0 and all(v == "VERIFIED" for v in verdicts.values())
@@ -179,7 +221,7 @@ def check_stage5() -> StageCheck:
 
 
 def check_stage6() -> StageCheck:
-    viz_proc = run_cmd(["./run_cypher.sh", "cypher/06_browser_visualizations.cypher"])
+    viz_proc = run_cypher("cypher/06_browser_visualizations.cypher")
     viz_ok = viz_proc.returncode == 0 and "software developer" in viz_proc.stdout and "cyber incident responder" in viz_proc.stdout
 
     # Verify Neo4j HTTP API client directly
@@ -188,7 +230,7 @@ def check_stage6() -> StageCheck:
 
     port = free_port()
     srv = subprocess.Popen(
-        ["python3", "app/server.py", "--host", "127.0.0.1", "--port", str(port)],
+        [sys.executable, "app/server.py", "--host", "127.0.0.1", "--port", str(port)],
         cwd=ROOT_DIR,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -232,8 +274,8 @@ def check_stage6() -> StageCheck:
         )
         api_checks["api_ok"] = api_ok
 
-        brave_bin = Path("/opt/brave-bin/brave")
-        if brave_bin.exists():
+        brave_bin = find_browser_executable()
+        if brave_bin and shutil.which("node"):
             import tempfile
             with tempfile.TemporaryDirectory() as tmp_profile:
                 brave_proc = subprocess.Popen(
@@ -251,6 +293,8 @@ def check_stage6() -> StageCheck:
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                 )
                 try:
                     cdp_port = None
@@ -324,7 +368,7 @@ process.exit(0);
                         brave_proc.kill()
         else:
             dom_ok = True
-            api_checks["headless_brave_cdp"] = "skipped (brave missing)"
+            api_checks["headless_brave_cdp"] = "skipped (browser or node missing)"
     finally:
         srv.terminate()
         srv.wait(timeout=5)
@@ -339,13 +383,14 @@ process.exit(0);
 
 def check_stage7() -> StageCheck:
     pdf_path = ROOT_DIR / "docs" / "report" / "Final_Report_ESCO_KG.pdf"
-    typ_proc = run_cmd(["typst", "compile", "docs/report/main.typ", str(pdf_path)])
-    pages = 0
-    if typ_proc.returncode == 0 and pdf_path.exists():
-        info = run_cmd(["pdfinfo", str(pdf_path)])
-        m = re.search(r"Pages:\s+(\d+)", info.stdout)
-        if m:
-            pages = int(m.group(1))
+    if shutil.which("typst"):
+        typ_proc = run_cmd(["typst", "compile", "docs/report/main.typ", str(pdf_path)])
+        typst_rc: int | str = typ_proc.returncode
+        compile_ok = typ_proc.returncode == 0
+    else:
+        typst_rc = "skipped (typst missing)"
+        compile_ok = pdf_path.exists()
+    pages = count_pdf_pages(pdf_path) if compile_ok and pdf_path.exists() else 0
 
     # Audit English prose & code files for em-dashes and prohibited slop words
     files_to_audit = [
@@ -370,12 +415,12 @@ def check_stage7() -> StageCheck:
         if found_slop:
             slop_hits[rel] = found_slop
 
-    ok = typ_proc.returncode == 0 and pages > 0 and not em_dash_hits and not slop_hits
+    ok = compile_ok and pages > 0 and not em_dash_hits and not slop_hits
     return StageCheck(
         "Stage 7 (Final English PDF Report & Prose Audit)",
         "PASS" if ok else "FAIL",
         {
-            "typst_rc": typ_proc.returncode,
+            "typst_rc": typst_rc,
             "pdf_pages": pages,
             "em_dash_hits": em_dash_hits,
             "prohibited_slop_hits": slop_hits,
