@@ -1,0 +1,454 @@
+{
+  "claims": [
+    {
+      "claim_id": "L1-INTEGRITY",
+      "claim": "Neo4j node/edge counts, uniqueness constraints (>=4), and weights match CSV audit_summary.json with 0 invalid weights.",
+      "verdict": "VERIFIED",
+      "evidence": {
+        "mismatches": {},
+        "invalid_weights": 0,
+        "constraints": [
+          "isco_group_uri_unique",
+          "occupation_uri_unique",
+          "skill_group_uri_unique",
+          "skill_uri_unique"
+        ],
+        "counts": {
+          "occ": 3039,
+          "ictOcc": 97,
+          "skill": 13939,
+          "ictSkill": 1158,
+          "iscoGroup": 619,
+          "skillGroup": 640,
+          "reqFull": 126051,
+          "reqFullEss": 67600,
+          "reqFullOpt": 58451,
+          "reqIct": 5959,
+          "reqIctEss": 2287,
+          "reqIctOpt": 3672,
+          "relSkill": 5818,
+          "broaderOcc": 3648,
+          "broaderSkill": 20819
+        }
+      }
+    },
+    {
+      "claim_id": "L2-FUNCTIONAL-CSV",
+      "claim": "All 6 core Cypher scenarios match exact Python reference computations from ESCO CSVs.",
+      "verdict": "VERIFIED",
+      "evidence": {
+        "s1_exploration_match": true,
+        "s2_reverse_lookup": {
+          "ok": true,
+          "neo": {
+            "fullCount": 56,
+            "ictCount": 39
+          },
+          "csv_ict": 39,
+          "csv_full": 56
+        },
+        "s3_shared_skills": {
+          "ok": true,
+          "sd_wd_neo": {
+            "shared": 78,
+            "bothEss": 12
+          },
+          "sd_wd_csv": [
+            78,
+            12
+          ],
+          "ds_dba_neo": {
+            "shared": 18,
+            "bothEss": 5
+          },
+          "ds_dba_csv": [
+            18,
+            5
+          ]
+        },
+        "s4_recommendation_match": true,
+        "s5_skill_gap": {
+          "ok": true,
+          "neo": {
+            "owned": 5,
+            "missing": 103,
+            "cov": 4.63,
+            "wcov": 6.06
+          },
+          "csv": {
+            "cov": 4.63,
+            "wcov": 6.06
+          }
+        },
+        "s6_shortest_path": {
+          "ok": true,
+          "hops": 2,
+          "bridge": "Internet of Things"
+        }
+      }
+    },
+    {
+      "claim_id": "L3-GDS-CONSISTENCY",
+      "claim": "GDS Degree matches Cypher count() across all 97 ICT occupations & 1,158 skills, WCC=1, and GDS Jaccard matches Cypher top-5.",
+      "verdict": "VERIFIED",
+      "evidence": {
+        "occ_degree_mismatches": 0,
+        "skill_degree_mismatches": 0,
+        "null_gds_props": 0,
+        "wcc_component_count": 1,
+        "louvain": {
+          "communityCount": 5,
+          "modularity": 0.2344
+        },
+        "jaccard_top5_match": true,
+        "gds_jaccard_top5": [
+          {
+            "occ": "ICT application developer",
+            "gdsSim": 0.7304
+          },
+          {
+            "occ": "mobile application developer",
+            "gdsSim": 0.6752
+          },
+          {
+            "occ": "embedded systems software developer",
+            "gdsSim": 0.6429
+          },
+          {
+            "occ": "industrial mobile devices software developer",
+            "gdsSim": 0.6417
+          },
+          {
+            "occ": "ICT system developer",
+            "gdsSim": 0.5891
+          }
+        ]
+      }
+    },
+    {
+      "claim_id": "L4-SCENARIO-EVAL",
+      "claim": "All 4 Informatics test profiles achieve Precision@5 >= 0.80, valid Skill/Weighted Coverage, and connected GDS career paths.",
+      "verdict": "VERIFIED",
+      "evidence": {
+        "profiles": [
+          {
+            "profile": "Software Engineering",
+            "precision_at_5": 1.0,
+            "precision_at_10": 1.0,
+            "target": "software developer",
+            "skill_coverage_pct": 5.56,
+            "weighted_coverage_pct": 9.09,
+            "career_path": [
+              "software developer",
+              "ICT system analyst"
+            ]
+          },
+          {
+            "profile": "Web Development",
+            "precision_at_5": 0.8,
+            "precision_at_10": 0.5,
+            "target": "web developer",
+            "skill_coverage_pct": 5.83,
+            "weighted_coverage_pct": 6.2,
+            "career_path": [
+              "web developer",
+              "user interface developer"
+            ]
+          },
+          {
+            "profile": "Data Science & Database",
+            "precision_at_5": 1.0,
+            "precision_at_10": 0.7,
+            "target": "data scientist",
+            "skill_coverage_pct": 3.09,
+            "weighted_coverage_pct": 3.13,
+            "career_path": [
+              "data scientist",
+              "database administrator"
+            ]
+          },
+          {
+            "profile": "Network & Cyber Security",
+            "precision_at_5": 1.0,
+            "precision_at_10": 1.0,
+            "target": "cyber incident responder",
+            "skill_coverage_pct": 6.67,
+            "weighted_coverage_pct": 7.14,
+            "career_path": [
+              "ICT network engineer",
+              "ICT security technician",
+              "cyber incident responder"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "profile_evaluations": [
+    {
+      "profile": "Software Engineering",
+      "input_skills": [
+        "computer programming",
+        "use software design patterns",
+        "ICT debugging tools",
+        "analyse software specifications",
+        "integrated development environment software",
+        "web services"
+      ],
+      "precision_at_5": 1.0,
+      "precision_at_10": 1.0,
+      "top5_recommendations": [
+        {
+          "occupation": "web developer",
+          "iscoCode": "2513.5",
+          "matched": 6,
+          "score": 6.0,
+          "weightedCoveragePct": 9.3
+        },
+        {
+          "occupation": "software developer",
+          "iscoCode": "2512.4",
+          "matched": 6,
+          "score": 6.0,
+          "weightedCoveragePct": 9.09
+        },
+        {
+          "occupation": "embedded systems software developer",
+          "iscoCode": "2514.2.1",
+          "matched": 5,
+          "score": 5.0,
+          "weightedCoveragePct": 10.87
+        },
+        {
+          "occupation": "ICT application configurator",
+          "iscoCode": "2514.1",
+          "matched": 5,
+          "score": 5.0,
+          "weightedCoveragePct": 10.42
+        },
+        {
+          "occupation": "digital games developer",
+          "iscoCode": "2513.1",
+          "matched": 5,
+          "score": 5.0,
+          "weightedCoveragePct": 9.9
+        }
+      ],
+      "target_gap_summary": {
+        "targetOccupation": "software developer",
+        "totalReq": 108,
+        "owned": 6,
+        "missingEssential": 18,
+        "missingOptional": 84,
+        "skillCoveragePct": 5.56,
+        "weightedCoveragePct": 9.09
+      },
+      "career_transition_path": {
+        "path": [
+          "software developer",
+          "ICT system analyst"
+        ],
+        "cost": 0.0217
+      }
+    },
+    {
+      "profile": "Web Development",
+      "input_skills": [
+        "JavaScript",
+        "CSS",
+        "use markup languages",
+        "AJAX",
+        "PHP",
+        "web programming"
+      ],
+      "precision_at_5": 0.8,
+      "precision_at_10": 0.5,
+      "top5_recommendations": [
+        {
+          "occupation": "web content manager",
+          "iscoCode": "2513.4",
+          "matched": 6,
+          "score": 4.0,
+          "weightedCoveragePct": 9.3
+        },
+        {
+          "occupation": "webmaster",
+          "iscoCode": "3514.1",
+          "matched": 6,
+          "score": 4.0,
+          "weightedCoveragePct": 6.84
+        },
+        {
+          "occupation": "web developer",
+          "iscoCode": "2513.5",
+          "matched": 6,
+          "score": 4.0,
+          "weightedCoveragePct": 6.2
+        },
+        {
+          "occupation": "knowledge engineer",
+          "iscoCode": "2529.9",
+          "matched": 5,
+          "score": 3.5,
+          "weightedCoveragePct": 6.14
+        },
+        {
+          "occupation": "user interface developer",
+          "iscoCode": "2512.5",
+          "matched": 6,
+          "score": 3.5,
+          "weightedCoveragePct": 6.09
+        }
+      ],
+      "target_gap_summary": {
+        "targetOccupation": "web developer",
+        "totalReq": 103,
+        "owned": 6,
+        "missingEssential": 24,
+        "missingOptional": 73,
+        "skillCoveragePct": 5.83,
+        "weightedCoveragePct": 6.2
+      },
+      "career_transition_path": {
+        "path": [
+          "web developer",
+          "user interface developer"
+        ],
+        "cost": 0.013
+      }
+    },
+    {
+      "profile": "Data Science & Database",
+      "input_skills": [
+        "Python (computer programming)",
+        "SQL",
+        "query languages",
+        "data engineering",
+        "create data models",
+        "machine learning"
+      ],
+      "precision_at_5": 1.0,
+      "precision_at_10": 0.7,
+      "top5_recommendations": [
+        {
+          "occupation": "computer vision engineer",
+          "iscoCode": "2511.2",
+          "matched": 5,
+          "score": 4.0,
+          "weightedCoveragePct": 9.52
+        },
+        {
+          "occupation": "database developer",
+          "iscoCode": "2521.3",
+          "matched": 5,
+          "score": 3.5,
+          "weightedCoveragePct": 5.15
+        },
+        {
+          "occupation": "database administrator",
+          "iscoCode": "2521.1",
+          "matched": 3,
+          "score": 2.5,
+          "weightedCoveragePct": 5.26
+        },
+        {
+          "occupation": "data analyst",
+          "iscoCode": "2511.3",
+          "matched": 3,
+          "score": 2.5,
+          "weightedCoveragePct": 4.85
+        },
+        {
+          "occupation": "data scientist",
+          "iscoCode": "2511.4",
+          "matched": 3,
+          "score": 2.5,
+          "weightedCoveragePct": 3.13
+        }
+      ],
+      "target_gap_summary": {
+        "targetOccupation": "data scientist",
+        "totalReq": 97,
+        "owned": 3,
+        "missingEssential": 61,
+        "missingOptional": 33,
+        "skillCoveragePct": 3.09,
+        "weightedCoveragePct": 3.13
+      },
+      "career_transition_path": {
+        "path": [
+          "data scientist",
+          "database administrator"
+        ],
+        "cost": 0.0556
+      }
+    },
+    {
+      "profile": "Network & Cyber Security",
+      "input_skills": [
+        "cyber security",
+        "ICT network security risks",
+        "implement a firewall",
+        "computer forensics",
+        "ICT encryption",
+        "information security strategy"
+      ],
+      "precision_at_5": 1.0,
+      "precision_at_10": 1.0,
+      "top5_recommendations": [
+        {
+          "occupation": "ethical hacker",
+          "iscoCode": "2529.4",
+          "matched": 6,
+          "score": 5.0,
+          "weightedCoveragePct": 9.09
+        },
+        {
+          "occupation": "cybersecurity risk manager",
+          "iscoCode": "2529.8",
+          "matched": 6,
+          "score": 4.5,
+          "weightedCoveragePct": 9.57
+        },
+        {
+          "occupation": "chief ICT security officer",
+          "iscoCode": "2529.1",
+          "matched": 6,
+          "score": 4.5,
+          "weightedCoveragePct": 7.03
+        },
+        {
+          "occupation": "digital forensics expert",
+          "iscoCode": "2529.2",
+          "matched": 5,
+          "score": 4.0,
+          "weightedCoveragePct": 6.84
+        },
+        {
+          "occupation": "ICT security administrator",
+          "iscoCode": "2529.6",
+          "matched": 6,
+          "score": 3.5,
+          "weightedCoveragePct": 8.33
+        }
+      ],
+      "target_gap_summary": {
+        "targetOccupation": "cyber incident responder",
+        "totalReq": 75,
+        "owned": 5,
+        "missingEssential": 21,
+        "missingOptional": 49,
+        "skillCoveragePct": 6.67,
+        "weightedCoveragePct": 7.14
+      },
+      "career_transition_path": {
+        "path": [
+          "ICT network engineer",
+          "ICT security technician",
+          "cyber incident responder"
+        ],
+        "cost": 0.0584
+      }
+    }
+  ]
+}
