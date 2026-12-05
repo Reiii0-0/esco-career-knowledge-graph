@@ -89,7 +89,7 @@
     "verdict": "PASS",
     "details": {
       "typst_rc": 0,
-      "pdf_pages": 10,
+      "pdf_pages": 13,
       "em_dash_hits": {},
       "prohibited_slop_hits": {}
     }

@@ -8,4 +8,4 @@
 | Stage 4 (GDS 8 Metrics & Projections) | **PASS** | `{"rc": 0, "lines": 146, "stderr": ""}` |
 | Stage 5 (Live Neo4j 4-Layer Verification) | **PASS** | `{"rc": 0, "verdicts": {"L1-INTEGRITY": "VERIFIED", "L2-FUNCTIONAL-CSV": "VERIFIED", "L3-GDS-CONSISTENCY": "VERIFIED",...` |
 | Stage 6 (Visualizations & Explorer UI) | **PASS** | `{"viz_cypher_ok": true, "neo4j_ping": true, "health": {"status": "ok", "occ": 3039, "ictOcc": 97, "ictSkill": 1158}, ...` |
-| Stage 7 (Final English PDF Report & Prose Audit) | **PASS** | `{"typst_rc": 0, "pdf_pages": 10, "em_dash_hits": {}, "prohibited_slop_hits": {}}` |
+| Stage 7 (Final English PDF Report & Prose Audit) | **PASS** | `{"typst_rc": 0, "pdf_pages": 13, "em_dash_hits": {}, "prohibited_slop_hits": {}}` |

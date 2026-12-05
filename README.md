@@ -110,3 +110,31 @@ Neo4j Browser is available at `http://localhost:7474` (`neo4j` / `password123`),
 - [x] **Stage 5 (Week 14–15):** Four-layer live Neo4j verification and profile evaluation
 - [x] **Stage 6 (Week 15):** Neo4j Browser visualization pack and web Career Explorer UI
 - [x] **Stage 7 (Week 15–16):** Final English Typst report PDF and Stage 1–7 end-to-end test suite
+
+## Visual Evidence
+
+All seven verified screenshots live under `docs/report/figures/` and appear in [`docs/report/Final_Report_ESCO_KG.pdf`](docs/report/Final_Report_ESCO_KG.pdf).
+
+### Neo4j Browser Visualizations
+
+**Software Developer Ego Network (24 Essential Skills and 3 ISCO Hops)**
+
+![Software developer ego network in Neo4j Browser](docs/report/figures/fig1_neo4j_software_dev_graph.png)
+
+**Weighted 2-Hop Career Transition (`ICT network engineer` to `cyber incident responder`)**
+
+![Weighted two-hop career path in Neo4j Browser](docs/report/figures/fig3_neo4j_career_path.png)
+
+### ESCO Career Knowledge Graph Explorer UI
+
+**Career Exploration View (`software developer`)**
+
+![Career exploration view in Explorer UI](docs/report/figures/fig4_explorer_explore.png)
+
+**Prioritized Skill Gap Analysis (`5 / 108`, `4.63%`, `6.06%`)**
+
+![Skill gap analysis view in Explorer UI](docs/report/figures/fig6_explorer_gap.png)
+
+**Weighted Shortest Career Path View**
+
+![Weighted shortest career path in Explorer UI](docs/report/figures/fig7_explorer_path.png)

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
   <title>ESCO Career Knowledge Graph Explorer</title>
   <style>
     :root {
@@ -620,20 +621,24 @@
     }
 
     function renderPathSvg(nodes) {
-      const width = Math.max(640, nodes.length * 230);
+      const boxW = 180;
+      const halfW = boxW / 2;
+      const pitch = 240;
+      const width = Math.max(520, nodes.length * pitch);
       const height = 110;
-      const step = width / (nodes.length + 1);
+      const offsetX = Math.max(0, (width - nodes.length * pitch) / 2);
       const items = nodes.map((n, idx) => {
-        const x = Math.round(step * (idx + 1));
+        const x = Math.round(offsetX + idx * pitch + pitch / 2);
         const fill = n.kind === "Skill" || n.kind === "ICTSkill" ? "#ecfdf5" : "#eff6ff";
         const stroke = n.kind === "Skill" || n.kind === "ICTSkill" ? "#059669" : "#2563eb";
         const shortLabel = n.label.length > 26 ? n.label.slice(0, 24) + ".." : n.label;
+        const nextX = Math.round(offsetX + (idx + 1) * pitch + pitch / 2);
         const line = idx < nodes.length - 1
-          ? `<line x1="${x + 88}" y1="52" x2="${Math.round(step * (idx + 2)) - 88}" y2="52" stroke="#a1a1aa" stroke-width="2" />`
+          ? `<line x1="${x + halfW}" y1="52" x2="${nextX - halfW}" y2="52" stroke="#71717a" stroke-width="1.75" />`
           : "";
         return `
           ${line}
-          <rect x="${x - 88}" y="26" width="176" height="52" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5" />
+          <rect x="${x - halfW}" y="26" width="${boxW}" height="52" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5" />
           <text x="${x}" y="48" text-anchor="middle" font-size="11" font-weight="600" fill="#111827">${escapeHtml(shortLabel)}</text>
           <text x="${x}" y="66" text-anchor="middle" font-size="10" fill="#52525b">${escapeHtml(n.kind)}</text>
         `;

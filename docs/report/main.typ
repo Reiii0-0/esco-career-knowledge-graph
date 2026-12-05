@@ -93,6 +93,7 @@
   ]
 
   show figure.where(kind: table): set figure.caption(position: top)
+  show figure.where(kind: image): set figure.caption(position: bottom)
   show figure.caption: it => [
     #set text(size: 9.2pt, fill: black)
     #set par(first-line-indent: 0pt, justify: false)
@@ -251,23 +252,23 @@ All three team members executed all four Knowledge-Based Engineering (KBE) phase
 
 #figure(
   table(
-    columns: (1.25fr, 1.35fr, 1.45fr, 1.45fr, 1.45fr),
+    columns: (1.25fr, 1.45fr, 1.45fr, 1.45fr, 1.4fr),
     table.header([Member & Module], [Acquisition], [Representation], [Inference], [Evaluation]),
     [Farikh Muhammad Fauzan (`5025241135`), Recommendation & Similarity],
-    [Extract `occupationSkillRelations_en.csv` and `occupations_en.csv`.],
+    [Extract `occupationSkill`#sym.zws`Relations_en.csv` and `occupations_en.csv`.],
     [Model weighted `REQUIRES_SKILL` profiles per `:Occupation`.],
     [Implement weighted recommendations, Weighted Coverage, Jaccard similarity, and Louvain clustering.],
     [Evaluate `Precision@K`, ISCO relevance, and similarity parity.],
 
     [Muhammad Zaky Zein (`5025241148`), Skill Gap Analysis],
-    [Extract `skills_en.csv` and `skillSkillRelations_en.csv`.],
+    [Extract `skills_en.csv` and `skillSkill`#sym.zws`Relations_en.csv`.],
     [Model `1.0`/`0.5` weights, `skillType`, `reuseLevel`, and `RELATED_SKILL` edges.],
     [Implement prioritized `OWNED`/`MISSING` gap queries and related-skill suggestions.],
     [Verify gap counts, Skill Coverage, and profile scenarios against CSVs.],
 
     [Naufaldi Faqih Abimanyu (`5025241184`), Exploration & Pathfinding],
-    [Extract ISCO and skill pillar hierarchy CSVs (`broaderRelations*`, group CSVs).],
-    [Model `BROADER_THAN` hierarchy, `:ISCOGroup`, `:SkillGroup`, and GDS projections.],
+    [Extract ISCO and skill pillar hierarchy CSVs (`broader`#sym.zws`Relations*`, group CSVs).],
+    [Model `BROADER_THAN`\ hierarchy, `:ISCOGroup`,\ `:SkillGroup`, and\ GDS projections.],
     [Implement career exploration, Dijkstra shortest paths, centrality, PageRank, and density.],
     [Verify zero dangling edges, path traversals, and GDS degree consistency.],
   ),
@@ -327,7 +328,27 @@ Five in-memory GDS projections (`cypher/05_gds_analysis.cypher`) separate bipart
 
 == Interactive Career Explorer Application
 
-A zero-dependency Python HTTP server (`app/server.py`) wraps the Neo4j Transactional HTTP Cypher API (`/db/neo4j/tx/commit`) behind `CareerGraphService` and serves a four-tab web interface (`app/index.html`). The interface includes occupation and skill autocomplete lists, preset student skill profiles, prioritized gap badges, and an inline SVG path diagram for conceptual career hops.
+A zero-dependency Python HTTP server (`app/server.py`) wraps the Neo4j Transactional HTTP Cypher API (`/db/neo4j/tx/commit`) behind `CareerGraphService` and serves a four-tab web interface (`app/index.html`). The interface includes occupation and skill autocomplete lists, preset student skill profiles, prioritized gap badges, and an inline SVG path diagram for conceptual career hops (@fig-ui-explore, @fig-ui-recommend, @fig-ui-gap, and @fig-ui-path).
+
+#figure(
+  box(stroke: 0.45pt + luma(170), image("figures/fig4_explorer_explore.png", width: 96%)),
+  caption: [Career Exploration view showing `software developer` competency summary, ISCO taxonomy chain, and Jaccard neighbors],
+) <fig-ui-explore>
+
+#figure(
+  box(stroke: 0.45pt + luma(170), image("figures/fig5_explorer_recommend.png", width: 96%)),
+  caption: [Weighted Career Recommendation view ranking ICT roles by matched essential and optional skills],
+) <fig-ui-recommend>
+
+#figure(
+  box(stroke: 0.45pt + luma(170), image("figures/fig6_explorer_gap.png", width: 96%)),
+  caption: [Skill Gap Analysis view listing `OWNED` and `MISSING` competencies with `RELATED_SKILL` recommendations],
+) <fig-ui-gap>
+
+#figure(
+  box(stroke: 0.45pt + luma(170), image("figures/fig7_explorer_path.png", width: 96%)),
+  caption: [Career Path view rendering the bipartite shortest hop diagram and GDS weighted transition chain],
+) <fig-ui-path>
 
 = Verification and Experimental Results
 
@@ -358,6 +379,25 @@ Live execution logs (`results/stage3_queries.txt` and `results/stage4_gds.txt`) 
 - *Louvain Communities:* Weighted Louvain clustering produces 5 communities with modularity `0.2344`: Security & Infrastructure (29 roles), Software & Architecture (28), Data, AI & QA (25), Audio-Visual Technicians (13), and Web Content & SEO (2).
 - *Shortest Paths:* `ICT network engineer` connects to `cyber incident responder` in 2 bipartite hops via `information security strategy`; on the weighted monopartite graph, `software developer` transitions to `data scientist` via `artificial intelligence engineer` with total inverse-shared distance `0.0797`.
 
+== Neo4j Browser Graph Visualizations
+
+Three Neo4j Browser views (`cypher/06_browser_visualizations.cypher`) confirm clean structural rendering without label collisions (@fig-neo4j-sd, @fig-neo4j-bridges, and @fig-neo4j-path).
+
+#figure(
+  box(stroke: 0.45pt + luma(170), image("figures/fig1_neo4j_software_dev_graph.png", width: 96%)),
+  caption: [Neo4j Browser ego-network of `software developer` showing 24 essential skills and 3 `ISCOGroup` hierarchy hops],
+) <fig-neo4j-sd>
+
+#figure(
+  box(stroke: 0.45pt + luma(170), image("figures/fig2_neo4j_shared_bridges.png", width: 96%)),
+  caption: [Neo4j Browser bridge graph showing 12 shared essential skills connecting `software developer` and `web developer`],
+) <fig-neo4j-bridges>
+
+#figure(
+  box(stroke: 0.45pt + luma(170), image("figures/fig3_neo4j_career_path.png", width: 96%)),
+  caption: [Neo4j Browser two-hop conceptual path from `ICT network engineer` to `cyber incident responder`],
+) <fig-neo4j-path>
+
 == Informatics Student Profile Evaluation
 
 Four representative Informatics skill profiles were evaluated live on Neo4j (`results/stage5_evaluation.json`), measuring `Precision@5`, `Precision@10`, gap coverage against a target role, and weighted GDS career transition paths (@tbl-profiles).
@@ -376,7 +416,7 @@ Four representative Informatics skill profiles were evaluated live on Neo4j (`re
 
 == End-to-End Stage 1 to 7 Verification
 
-An automated suite (`scripts/test_e2e_stages_1_to_7.py`) validated every stage from raw CSV preparation to final PDF compilation. It verified Docker Neo4j schema and imports, all four Cypher feature scripts, all eight GDS metrics, and all four `verify_neo4j_platform.py` claims. It also ran Stage 6 browser visualization queries, tested every explorer HTTP endpoint, checked headless Brave DOM rendering, and compiled this Typst report. All seven stages passed after fixing duplicate URIs in Stage 1 and aligning ISCO evaluation prefixes in Stage 5.
+An automated suite (`scripts/test_e2e_stages_1_to_7.py`) validated every stage from raw CSV preparation to final PDF compilation. It verified Docker Neo4j schema and imports, all four Cypher feature scripts, all eight GDS metrics, and all four `verify_neo4j_platform.py` claims. It also ran Stage 6 browser visualization queries, tested every explorer HTTP endpoint, checked headless Brave CDP DOM rendering, and compiled this Typst report. All seven stages passed after fixing duplicate URIs in Stage 1, aligning ISCO evaluation prefixes in Stage 5, and fixing SVG connector spacing in Stage 6.
 
 = Discussion, Limitations, and Conclusion
 
