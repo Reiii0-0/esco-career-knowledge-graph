@@ -1,137 +1,112 @@
 # ESCO Career Knowledge Graph & Skill Gap Analysis
 
-Sistem rekomendasi jalur karier dan analisis kesenjangan keterampilan (*skill gap analysis*) berbasis *Knowledge Graph* **ESCO v1.2.1** dan **Neo4j 5 Graph Data Science (GDS)**. Proyek ini dikembangkan sebagai Final Project mata kuliah **Rekayasa Sistem Berbasis Pengetahuan (RSBP) — Kelas A**, Departemen Teknik Informatika, Institut Teknologi Sepuluh Nopember (ITS), Surabaya (2026).
+A career path recommendation and skill gap analysis system built with **ESCO v1.2.1**, **Neo4j 5**, and **Neo4j Graph Data Science (GDS)**. Developed for the Knowledge-Based Systems Engineering (RSBP) course at the Department of Informatics, Institut Teknologi Sepuluh Nopember (ITS), Surabaya (2026).
 
-- **Dosen Pengampu:** Dr. Ir. Adhatus Solichah A., S.Kom., M.Sc.
+- **Course Lecturer:** Dr. Ir. Adhatus Solichah A., S.Kom., M.Sc.
 
-## Tim Pengusul & Pembagian Tugas (Siklus KBE)
+## Team Roles (Knowledge-Based Engineering Lifecycle)
 
-Setiap anggota mengeksekusi siklus *Knowledge-Based Engineering* (*Acquisition*, *Representation*, *Inference*, dan *Evaluation*) pada modul masing-masing, dengan *Knowledge Modeling* serta integrasi *end-to-end* dikerjakan bersama:
+All three members executed all four KBE phases (Acquisition, Representation, Inference, Evaluation) on their assigned modules, while designing the graph schema and running integration checks together:
 
-| Anggota | NRP | Fokus Modul | Ruang Lingkup Utama |
+| Member | Student ID | Module Focus | Core Responsibilities |
 |---|---|---|---|
-| **Farikh Muhammad Fauzan** | `5025241135` | *Career Recommendation & Similarity* | Bobot kecocokan `REQUIRES_SKILL`, rekomendasi karier berbobot, *Weighted Coverage*, *Node Similarity* (*Jaccard*), komunitas *Louvain*, dan evaluasi *Precision\@K* |
-| **Muhammad Zaky Zein** | `5025241148` | *Skill Gap Analysis* | Pembedaan `essential` (`1.0`) vs `optional` (`0.5`), relasi `RELATED_SKILL`, pemisahan `OWNED`/`MISSING`, *Skill Coverage*, dan saran keterampilan terkait |
-| **Naufaldi Faqih Abimanyu** | `5025241184` | *Career Exploration & Pathfinding* | Hierarki `BROADER_THAN` (`:ISCOGroup`, `:SkillGroup`), proyeksi graf bipartit dan monopartit GDS, metrik sentralitas, *PageRank*, *Graph Density*, dan *Shortest Path* |
+| **Farikh Muhammad Fauzan** | `5025241135` | Career Recommendation & Similarity | Weighted `REQUIRES_SKILL` scoring, Weighted Coverage, Jaccard `nodeSimilarity`, Louvain clustering, and `Precision@K` evaluation |
+| **Muhammad Zaky Zein** | `5025241148` | Skill Gap Analysis | `essential` (`1.0`) vs `optional` (`0.5`) modeling, `RELATED_SKILL` graph links, `OWNED`/`MISSING` partitioning, and Skill Coverage |
+| **Naufaldi Faqih Abimanyu** | `5025241184` | Career Exploration & Pathfinding | `BROADER_THAN` taxonomy (`:ISCOGroup`, `:SkillGroup`), bipartite and monopartite GDS projections, centrality metrics, PageRank, density, and Dijkstra paths |
 
----
-
-## Struktur Repositori
+## Repository Structure
 
 ```text
 .
 ├── .gitignore
 ├── README.md
-├── docker-compose.yml               # Neo4j 5 + Graph Data Science (GDS 2.13.14)
-├── run_cypher.sh                    # Helper eksekusi skrip Cypher ke kontainer
+├── docker-compose.yml               # Neo4j 5 + GDS 2.13.14 container setup
+├── run_cypher.sh                    # Helper to run Cypher files inside Docker
+├── app/
+│   ├── server.py                    # Zero-dependency HTTP API wrapping Neo4j
+│   └── index.html                   # Four-tab Career Explorer web interface
 ├── scripts/
-│   ├── prepare_esco_csv.py          # Tahap 1: ekstraksi, deduplikasi URI, dan pembersihan ESCO v1.2.1
-│   └── verify_neo4j_platform.py     # Tahap 5: uji langsung ke Neo4j HTTP API & validasi silang CSV
+│   ├── neo4j_client.py              # Shared Neo4j Transactional HTTP Cypher client
+│   ├── prepare_esco_csv.py          # Stage 1: ESCO v1.2.1 extraction & deduplication
+│   ├── verify_neo4j_platform.py     # Stage 5: 4-layer live Neo4j verification
+│   └── test_e2e_stages_1_to_7.py    # Stages 1-7 automated end-to-end test suite
 ├── data/
-│   ├── README.md                    # Dokumentasi dataset ICT vs skala penuh
-│   ├── audit_summary.json           # Ringkasan angka audit & deduplikasi
-│   ├── ict/                         # Subgraf ICT (ISCO 25xx & 35xx: 97 pekerjaan, 1.158 skill)
-│   └── full/                        # Dataset penuh bersih (3.039 pekerjaan, 13.939 skill)
+│   ├── README.md                    # Cleaned ICT and full dataset documentation
+│   ├── audit_summary.json           # Row counts and URI deduplication audit
+│   ├── ict/                         # ICT subgraph (ISCO 25xx & 35xx: 97 roles, 1,158 skills)
+│   └── full/                        # Full ESCO graph (3,039 roles, 13,939 skills)
 ├── cypher/
-│   ├── 01_schema.cypher             # Tahap 2: constraint keunikan URI & indeks
-│   ├── 02_import_full.cypher        # Tahap 2: impor penuh + label sekunder :ICTOccupation & :ICTSkill
-│   ├── 02_import_ict.cypher         # Tahap 2: alternatif impor subgraf ICT saja
-│   ├── 03_verify_integrity.cypher   # Tahap 2: verifikasi jumlah simpul, sisi, dan bobot
-│   ├── 04_queries_4_features.cypher # Tahap 3: kueri Cypher empat fitur utama
-│   └── 05_gds_analysis.cypher       # Tahap 4: 8 algoritma & metrik Neo4j GDS
+│   ├── 01_schema.cypher             # Stage 2: uniqueness constraints and indexes
+│   ├── 02_import_full.cypher        # Stage 2: full import + :ICTOccupation / :ICTSkill labels
+│   ├── 02_import_ict.cypher         # Stage 2: lightweight ICT-only import option
+│   ├── 03_verify_integrity.cypher   # Stage 2: node, edge, and weight integrity check
+│   ├── 04_queries_4_features.cypher # Stage 3: parameterized 4-feature Cypher queries
+│   ├── 05_gds_analysis.cypher       # Stage 4: 8 Neo4j GDS algorithms and projections
+│   └── 06_browser_visualizations.cypher # Stage 6: Neo4j Browser visualization queries
 ├── results/
-│   ├── tahap2_integrity.txt         # Log verifikasi integritas Neo4j
-│   ├── tahap3_queries.txt           # Hasil eksekusi kueri 4 fitur
-│   ├── tahap4_gds.txt               # Hasil eksperimen 8 metrik GDS
-│   ├── tahap5_evaluation.json       # Bukti pengujian 4 lapisan terhadap Neo4j hidup
-│   └── tahap5_evaluation.md         # Ringkasan evaluasi profil & vonis klaim
+│   ├── stage2_integrity.txt         # Neo4j node/edge verification output
+│   ├── stage3_queries.txt           # Stage 3 Cypher query execution output
+│   ├── stage4_gds.txt               # Stage 4 GDS 8-metric execution output
+│   ├── stage5_evaluation.json       # Stage 5 4-layer machine-readable evidence
+│   ├── stage5_evaluation.md         # Stage 5 claim verdicts and profile table
+│   ├── e2e_stage1_to_7_report.json  # End-to-end Stage 1-7 test report (JSON)
+│   └── e2e_stage1_to_7_report.md    # End-to-end Stage 1-7 test report (Markdown)
 └── docs/
-    ├── proposal/
-    │   ├── main.typ                 # Sumber Typst proposal pengajuan topik FP
-    │   ├── Proposal_FP_RSBP_ESCO.pdf
-    │   └── res/its-logo.png
-    └── laporan/
-        └── README.md                # Direktori laporan akhir (Tahap 7)
+    ├── proposal/                    # Archived Indonesian course proposal
+    └── report/
+        ├── main.typ                 # Stage 7 Typst source (English)
+        └── Final_Report_ESCO_KG.pdf # Compiled Stage 7 final report PDF
 ```
 
----
+## Quick Start
 
-## Skema *Knowledge Graph* Neo4j
+### Prerequisites
+- Docker and Docker Compose
+- Python 3.10+ (stdlib only, no third-party Python packages required)
+- Typst CLI (only if recompiling `docs/report/main.typ`)
 
-```text
-(:Occupation) -[:REQUIRES_SKILL {relationType, skillType, weight}]-> (:Skill)
-(:Occupation) -[:BROADER_THAN {sourcePillar: 'occ'}]->              (:ISCOGroup | :Occupation)
-(:Skill)      -[:BROADER_THAN {sourcePillar: 'skill'}]->            (:SkillGroup | :Skill)
-(:Skill)      -[:RELATED_SKILL {relationType}]->                    (:Skill)
-```
-
-- Pekerjaan rumpun ICT (`ISCO 25xx` dan `35xx`) diberi label sekunder `:ICTOccupation` (97 simpul), dan keterampilan yang dibutuhkan oleh kelompok tersebut diberi label `:ICTSkill` (1.158 simpul).
-- Bobot relasi `REQUIRES_SKILL` bernilai `1.0` untuk `essential` dan `0.5` untuk `optional`.
-
----
-
-## Cara Menjalankan
-
-### Prasyarat
-- Docker dan Docker Compose
-- Python 3.10+ (opsional, hanya bila ingin mengekstrak ulang dari arsip ZIP resmi ESCO v1.2.1; berkas CSV bersih sudah tersedia di `data/`)
-
-### Langkah Eksekusi
+### Reproduce Stages 1 to 7
 
 ```bash
-# 1. (Opsional) Ekstrak ulang & bersihkan CSV dari arsip ZIP ESCO v1.2.1
-python3 scripts/prepare_esco_csv.py --zip-path "/path/to/ESCO dataset - v1.2.1 - classification - en - csv.zip"
-
-# 2. Jalankan Neo4j 5 + plugin Graph Data Science
+# 1. Start Neo4j 5 with Graph Data Science
 docker compose up -d
 
-# 3. Pasang skema, impor data penuh, dan verifikasi integritas (Tahap 2)
+# 2. Apply schema, import full ESCO graph, and verify integrity (Stage 2)
 ./run_cypher.sh cypher/01_schema.cypher
 ./run_cypher.sh cypher/02_import_full.cypher
 ./run_cypher.sh cypher/03_verify_integrity.cypher
 
-# 4. Jalankan kueri Cypher 4 fitur (Tahap 3)
+# 3. Run the 4-feature Cypher queries (Stage 3)
 ./run_cypher.sh cypher/04_queries_4_features.cypher
 
-# 5. Jalankan proyeksi & 8 algoritma/metrik GDS (Tahap 4)
+# 4. Run GDS projections and 8 topology metrics (Stage 4)
 ./run_cypher.sh cypher/05_gds_analysis.cypher
 
-# 6. Jalankan verifikasi otomatis 4 lapisan di platform Neo4j (Tahap 5)
+# 5. Run live 4-layer Neo4j verification and profile evaluation (Stage 5)
 python3 scripts/verify_neo4j_platform.py
+
+# 6. Launch the Career Explorer web interface (Stage 6)
+python3 app/server.py --port 8080
+
+# 7. Run the full Stage 1-7 end-to-end verification suite
+python3 scripts/test_e2e_stages_1_to_7.py
 ```
 
-Buka **Neo4j Browser** pada `http://localhost:7474` dengan kredensial bawaan `neo4j` / `password123`.
+Neo4j Browser is available at `http://localhost:7474` (`neo4j` / `password123`), and the interactive explorer runs at `http://127.0.0.1:8080`.
 
----
+## Verified Results Summary
 
-## Ringkasan Hasil Terverifikasi (Tahap 1–5)
+- **Integrity (`results/stage2_integrity.txt`):** `3,039` `:Occupation` (`97` `:ICTOccupation`), `13,939` `:Skill` (`1,158` `:ICTSkill`), `619` `:ISCOGroup`, `640` `:SkillGroup`, `126,051` `REQUIRES_SKILL` (`5,959` ICT), `5,818` `RELATED_SKILL`, `24,467` `BROADER_THAN`, and `0` invalid weights.
+- **Four-Layer Live Verification (`results/stage5_evaluation.md`):** `L1-INTEGRITY`, `L2-FUNCTIONAL-CSV`, `L3-GDS-CONSISTENCY`, and `L4-SCENARIO-EVAL` all pass (`VERIFIED`).
+- **GDS Topology (`results/stage4_gds.txt`):** Monopartite ICT occupation network forms `1` connected component with density `0.6757` (vs `0.0531` bipartite ICT and `0.0030` full ESCO), Louvain modularity `0.2344` across `5` communities, and exact Jaccard agreement (`0.7304` between `software developer` and `ICT application developer`).
+- **Student Profile Evaluation (`Precision@5`):** Software Engineering `1.00`, Web Development `0.80`, Data Science & Database `1.00`, and Network & Cyber Security `1.00`.
 
-- **Integritas Data ([`results/tahap2_integrity.txt`](results/tahap2_integrity.txt)):**
-  - Skala penuh: `3.039` `:Occupation`, `13.939` `:Skill`, `619` `:ISCOGroup`, `640` `:SkillGroup`, `126.051` `REQUIRES_SKILL` (`67.600` essential, `58.451` optional), `5.818` `RELATED_SKILL`, `3.648` `BROADER_THAN` (pekerjaan), `20.819` `BROADER_THAN` (keterampilan), `0` bobot tidak valid.
-  - Subgraf ICT: `97` `:ICTOccupation`, `1.158` `:ICTSkill`, `5.959` `REQUIRES_SKILL` (`2.287` essential, `3.672` optional).
-- **Kueri 4 Fitur ([`results/tahap3_queries.txt`](results/tahap3_queries.txt)):**
-  - `software developer` (`2512.4`) memiliki `108` keterampilan (`24` essential, `84` optional, total bobot `66.0`) dan berbagi `78` keterampilan dengan `web developer` (`12` sama-sama essential).
-  - Untuk profil uji 5 keterampilan (`computer programming`, `SQL`, `Python (computer programming)`, `ICT debugging tools`, `use software design patterns`), rekomendasi teratas adalah `ICT application developer` (`weightedScore: 4.0`, `weightedCoveragePct: 7.41%`) dan `software developer` (`4.0`, `6.06%`).
-- **8 Metrik GDS ([`results/tahap4_gds.txt`](results/tahap4_gds.txt)):**
-  - **Degree Centrality:** `computer programming` dan `JavaScript` menjangkau `39` dari `97` pekerjaan ICT; `database developer` memiliki kebutuhan terbanyak (`116` keterampilan).
-  - **Betweenness & Closeness:** `occComponentCount = 1`; `numerical tool and process control programmer` memiliki *betweenness* tertinggi (`138.66`) dan `cyber incident responder` memiliki *closeness* tinggi (`0.8972`, *betweenness* `77.04`).
-  - **PageRank:** `computer programming` menempati peringkat teratas (`2.8774` pada graf bipartit berbobot).
-  - **Graph Density:** Bipartit ICT `0.0531`, Monopartit Pekerjaan ICT `0.6757`, Bipartit Penuh `0.003`.
-  - **Louvain Community:** Terbentuk `5` komunitas pada proyeksi pekerjaan ICT berbobot dengan *modularity* `0.2344`.
-  - **Node Similarity (*Jaccard*):** Pasangan termirip adalah `data warehouse designer` & `database designer` (`0.885`), sedangkan tetangga termirip `software developer` adalah `ICT application developer` (`0.7304`).
-  - **Shortest Path (Dijkstra):** `ICT network engineer` terhubung ke `cyber incident responder` dalam `2` hop melalui `information security strategy`.
-- **Pengujian Platform Neo4j 4 Lapisan ([`results/tahap5_evaluation.md`](results/tahap5_evaluation.md)):**
-  - `L1-INTEGRITY`, `L2-FUNCTIONAL-CSV`, `L3-GDS-CONSISTENCY`, dan `L4-SCENARIO-EVAL` semuanya berstatus **`VERIFIED`**.
-  - Evaluasi 4 profil uji menghasilkan `Precision@5`: Software Engineering `1.00`, Web Development `0.80`, Data Science & Database `1.00`, dan Network & Cyber Security `1.00`.
+## Stage Completion Checklist
 
----
-
-## Status Linimasa Proyek
-
-- [x] **Tahap 1 (Minggu 12):** Eksplorasi, audit duplikat URI, dan pembersihan CSV ESCO v1.2.1
-- [x] **Tahap 2 (Minggu 12–13):** Skema Neo4j, impor penuh + penandaan subgraf ICT, dan verifikasi integritas
-- [x] **Tahap 3 (Minggu 14):** Implementasi dan pengujian kueri Cypher 4 fitur
-- [x] **Tahap 4 (Minggu 14):** Proyeksi graf dan eksperimen 8 algoritma/metrik Neo4j GDS
-- [x] **Tahap 5 (Minggu 14–15):** Pengujian platform Neo4j 4 lapisan (*Precision\@K*, validasi silang CSV, skenario profil)
-- [ ] **Tahap 6 (Minggu 15):** Visualisasi Neo4j Bloom dan antarmuka demo
-- [ ] **Tahap 7 (Minggu 15–16):** Laporan akhir PDF dan presentasi final
+- [x] **Stage 1 (Week 12):** ESCO v1.2.1 extraction, URI deduplication, and CSV audit
+- [x] **Stage 2 (Week 12–13):** Neo4j schema, full import with ICT labels, and integrity checks
+- [x] **Stage 3 (Week 14):** Four-feature parameterized Cypher implementation
+- [x] **Stage 4 (Week 14):** Five GDS projections and eight topology/similarity/path metrics
+- [x] **Stage 5 (Week 14–15):** Four-layer live Neo4j verification and profile evaluation
+- [x] **Stage 6 (Week 15):** Neo4j Browser visualization pack and web Career Explorer UI
+- [x] **Stage 7 (Week 15–16):** Final English Typst report PDF and Stage 1–7 end-to-end test suite

@@ -1,5 +1,5 @@
 // ============================================================================
-// Tahap 2: Skema Property Graph ESCO v1.2.1 (Constraints & Indexes)
+// Stage 2: ESCO v1.2.1 Property Graph Schema (Constraints & Indexes)
 // ============================================================================
 
 CREATE CONSTRAINT occupation_uri_unique IF NOT EXISTS

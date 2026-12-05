@@ -1,7 +1,7 @@
 // ============================================================================
-// Alternatif Impor Ringan: Subgraf ICT Saja (ISCO 25xx & 35xx)
-// Memuat 97 :Occupation (:ICTOccupation), 1.158 :Skill (:ICTSkill),
-// 23 :ISCOGroup, 278 :SkillGroup, dan 5.959 REQUIRES_SKILL.
+// Lightweight Alternative Import: ICT Subgraph Only (ISCO 25xx & 35xx)
+// Loads 97 :Occupation (:ICTOccupation), 1,158 :Skill (:ICTSkill),
+// 23 :ISCOGroup, 278 :SkillGroup, and 5,959 REQUIRES_SKILL relationships.
 // ============================================================================
 
 LOAD CSV WITH HEADERS FROM 'file:///ict/occupations.csv' AS row

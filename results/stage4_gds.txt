@@ -1,4 +1,8 @@
-=== Menjalankan 05_gds_analysis.cypher pada neo4j_fp_esco ===
+=== Running 05_gds_analysis.cypher on neo4j_fp_esco ===
+dropped1
+"ictBipartiteDir"
+dropped3
+"ictOccMonopartite"
 graphName, nodeCount, relationshipCount
 "ictBipartiteDir", 1255, 5959
 graphName, nodeCount, relationshipCount

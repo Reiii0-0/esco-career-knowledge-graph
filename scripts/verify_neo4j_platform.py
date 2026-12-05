@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live Neo4j platform verification and Stage 5 4-layer evaluation harness.
+"""Live Neo4j platform verification and Stage 5 four-layer evaluation script.
 
 Tests directly against the running Neo4j HTTP Transactional Cypher API and
 cross-validates results against cleaned ESCO v1.2.1 CSV ground truth.
@@ -8,14 +8,13 @@ cross-validates results against cleaned ESCO v1.2.1 CSV ground truth.
 from __future__ import annotations
 
 import argparse
-import base64
 import csv
 import json
-import urllib.error
-import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+
+from neo4j_client import Neo4jHttpClient
 
 
 @dataclass(frozen=True)
@@ -24,37 +23,6 @@ class ClaimResult:
     claim: str
     verdict: str
     evidence: dict[str, Any]
-
-
-class Neo4jHttpClient:
-    """Minimal adapter over Neo4j Transactional HTTP Cypher API."""
-
-    def __init__(self, url: str, user: str, password: str) -> None:
-        self._endpoint = f"{url.rstrip('/')}/db/neo4j/tx/commit"
-        token = base64.b64encode(f"{user}:{password}".encode("utf-8")).decode("ascii")
-        self._headers = {
-            "Authorization": f"Basic {token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        }
-
-    def query(self, statement: str, parameters: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-        payload = json.dumps(
-            {"statements": [{"statement": statement, "parameters": parameters or {}}]}
-        ).encode("utf-8")
-        req = urllib.request.Request(self._endpoint, data=payload, headers=self._headers, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.URLError as exc:
-            raise RuntimeError(f"Neo4j HTTP request failed at {self._endpoint}: {exc}") from exc
-
-        if body.get("errors"):
-            raise RuntimeError(f"Cypher error: {body['errors']}")
-
-        result = body["results"][0]
-        columns = result["columns"]
-        return [dict(zip(columns, item["row"])) for item in result["data"]]
 
 
 def load_csv(path: Path) -> list[dict[str, str]]:
@@ -146,20 +114,14 @@ def verify_layer2_functional(client: Neo4jHttpClient, data_dir: Path) -> ClaimRe
     label_to_occ = {r["preferredLabel"].lower(): r for r in ict_occs.values()}
     label_to_skill = {r["preferredLabel"]: r for r in ict_skills.values()}
 
-    # 1. Career Exploration: software developer
     sd_uri = label_to_occ["software developer"]["uri"]
     sd_csv_reqs = {r["skillUri"]: float(r["weight"]) for r in ict_reqs if r["occupationUri"] == sd_uri}
     sd_neo = client.query(
-        """
-        MATCH (o:Occupation {uri: $uri})-[r:REQUIRES_SKILL]->(s:Skill)
-        RETURN s.uri AS skillUri, r.weight AS weight
-        """,
+        "MATCH (o:Occupation {uri: $uri})-[r:REQUIRES_SKILL]->(s:Skill) RETURN s.uri AS skillUri, r.weight AS weight",
         {"uri": sd_uri},
     )
-    sd_neo_reqs = {r["skillUri"]: float(r["weight"]) for r in sd_neo}
-    s1_ok = sd_neo_reqs == sd_csv_reqs
+    s1_ok = {r["skillUri"]: float(r["weight"]) for r in sd_neo} == sd_csv_reqs
 
-    # 2. Reverse Skill Lookup: computer programming (ICT & Full)
     cp_uri = label_to_skill["computer programming"]["uri"]
     cp_csv_ict = {r["occupationUri"] for r in ict_reqs if r["skillUri"] == cp_uri}
     cp_csv_full = {r["occupationUri"] for r in full_reqs if r["skillUri"] == cp_uri}
@@ -173,7 +135,6 @@ def verify_layer2_functional(client: Neo4jHttpClient, data_dir: Path) -> ClaimRe
     )[0]
     s2_ok = cp_neo["ictCount"] == len(cp_csv_ict) and cp_neo["fullCount"] == len(cp_csv_full)
 
-    # 3. Similar Occupations shared count: software developer vs web developer, data scientist vs database administrator
     wd_uri = label_to_occ["web developer"]["uri"]
     ds_uri = label_to_occ["data scientist"]["uri"]
     dba_uri = label_to_occ["database administrator"]["uri"]
@@ -208,7 +169,6 @@ def verify_layer2_functional(client: Neo4jHttpClient, data_dir: Path) -> ClaimRe
         neo_ds_dba["bothEss"],
     ) == csv_ds_dba
 
-    # 4 & 5. Weighted recommendation & Skill Gap cross-check against CSV
     sample_labels = [
         "computer programming",
         "SQL",
@@ -241,7 +201,6 @@ def verify_layer2_functional(client: Neo4jHttpClient, data_dir: Path) -> ClaimRe
     top_neo = [(r["occ"], (float(r["score"]), int(r["matched"]))) for r in neo_rec]
     s4_ok = top_neo == top_csv
 
-    # Gap on software developer
     csv_owned = set(sd_csv_reqs) & sample_uris
     csv_missing = set(sd_csv_reqs) - sample_uris
     csv_cov = round(len(csv_owned) / len(sd_csv_reqs) * 100, 2)
@@ -266,7 +225,6 @@ def verify_layer2_functional(client: Neo4jHttpClient, data_dir: Path) -> ClaimRe
         and neo_gap["wcov"] == csv_wcov
     )
 
-    # 6. Shortest path connectivity check
     net_uri = label_to_occ["ict network engineer"]["uri"]
     cyb_uri = label_to_occ["cyber incident responder"]["uri"]
     path_res = client.query(
@@ -610,18 +568,18 @@ def evaluate_layer4_profiles(client: Neo4jHttpClient) -> tuple[ClaimResult, list
 
 def write_markdown_report(path: Path, claims: list[ClaimResult], profiles: list[dict[str, Any]]) -> None:
     lines = [
-        "# Hasil Pengujian Platform Neo4j & Evaluasi Tahap 5",
+        "# Neo4j Platform Verification and Stage 5 Evaluation",
         "",
-        "## Ringkasan Verifikasi (Falsifiable Claims)",
+        "## Verification Summary (Falsifiable Claims)",
         "",
-        "| ID | Klaim | Vonis |",
+        "| ID | Claim | Verdict |",
         "|---|---|---|",
     ]
     for c in claims:
         lines.append(f"| `{c.claim_id}` | {c.claim} | **{c.verdict}** |")
 
-    lines.extend(["", "## Evaluasi Skenario Profil Mahasiswa Informatika", ""])
-    lines.append("| Profil | Precision@5 | Precision@10 | Target Karier | Skill Coverage | Weighted Coverage | Jalur Karier GDS |")
+    lines.extend(["", "## Scenario Evaluation Across Informatics Profiles", ""])
+    lines.append("| Profile | Precision@5 | Precision@10 | Target Occupation | Skill Coverage | Weighted Coverage | GDS Career Path |")
     lines.append("|---|---:|---:|---|---:|---:|---|")
     for p in profiles:
         gap = p["target_gap_summary"]
@@ -661,10 +619,10 @@ def main() -> None:
         "claims": [asdict(c) for c in claims],
         "profile_evaluations": profile_reports,
     }
-    (results_dir / "tahap5_evaluation.json").write_text(
+    (results_dir / "stage5_evaluation.json").write_text(
         json.dumps(payload, indent=2), encoding="utf-8"
     )
-    write_markdown_report(results_dir / "tahap5_evaluation.md", claims, profile_reports)
+    write_markdown_report(results_dir / "stage5_evaluation.md", claims, profile_reports)
 
     for c in claims:
         print(f"[{c.verdict}] {c.claim_id}: {c.claim}")

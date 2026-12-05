@@ -1,0 +1,97 @@
+[
+  {
+    "stage": "Stage 1 (CSV Extraction & Audit)",
+    "verdict": "PASS",
+    "details": {
+      "full": {
+        "occupations": 3039,
+        "skills": 13939,
+        "requires_skill": 126051,
+        "invalid_weights": 0,
+        "ok": true
+      },
+      "ict": {
+        "occupations": 97,
+        "skills": 1158,
+        "requires_skill": 5959,
+        "invalid_weights": 0,
+        "ok": true
+      }
+    }
+  },
+  {
+    "stage": "Stage 2 (Neo4j Schema & Integrity)",
+    "verdict": "PASS",
+    "details": {
+      "schema_rc": 0,
+      "verify_rc": 0,
+      "stdout_tail": [
+        "totalOcc, ictOcc, totalSkill, ictSkill, iscoGroup, skillGroup",
+        "3039, 97, 13939, 1158, 619, 640",
+        "totalReq, fullEssential, fullOptional, ictReq, ictEssential, ictOptional",
+        "126051, 67600, 58451, 5959, 2287, 3672",
+        "relatedSkill, broaderOcc, broaderSkill",
+        "5818, 3648, 20819",
+        "invalidWeightCount",
+        "0"
+      ]
+    }
+  },
+  {
+    "stage": "Stage 3 (4-Feature Cypher Queries)",
+    "verdict": "PASS",
+    "details": {
+      "rc": 0,
+      "lines": 90,
+      "stderr": ""
+    }
+  },
+  {
+    "stage": "Stage 4 (GDS 8 Metrics & Projections)",
+    "verdict": "PASS",
+    "details": {
+      "rc": 0,
+      "lines": 146,
+      "stderr": ""
+    }
+  },
+  {
+    "stage": "Stage 5 (Live Neo4j 4-Layer Verification)",
+    "verdict": "PASS",
+    "details": {
+      "rc": 0,
+      "verdicts": {
+        "L1-INTEGRITY": "VERIFIED",
+        "L2-FUNCTIONAL-CSV": "VERIFIED",
+        "L3-GDS-CONSISTENCY": "VERIFIED",
+        "L4-SCENARIO-EVAL": "VERIFIED"
+      }
+    }
+  },
+  {
+    "stage": "Stage 6 (Visualizations & Explorer UI)",
+    "verdict": "PASS",
+    "details": {
+      "viz_cypher_ok": true,
+      "neo4j_ping": true,
+      "health": {
+        "status": "ok",
+        "occ": 3039,
+        "ictOcc": 97,
+        "ictSkill": 1158
+      },
+      "api_ok": true,
+      "headless_brave_cdp": "{\"ok\":true,\"health\":\"Neo4j online: 3039 occupations (97 ICT, 1158 ICT skills)\"}"
+    }
+  },
+  {
+    "stage": "Stage 7 (Final English PDF Report & Prose Audit)",
+    "verdict": "PASS",
+    "details": {
+      "typst_rc": 0,
+      "pdf_pages": 10,
+      "em_dash_hits": {},
+      "prohibited_slop_hits": {}
+    }
+  }
+]

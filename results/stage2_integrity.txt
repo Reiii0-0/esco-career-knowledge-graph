@@ -1,4 +1,4 @@
-=== Menjalankan 03_verify_integrity.cypher pada neo4j_fp_esco ===
+=== Running 03_verify_integrity.cypher on neo4j_fp_esco ===
 totalOcc, ictOcc, totalSkill, ictSkill, iscoGroup, skillGroup
 3039, 97, 13939, 1158, 619, 640
 totalReq, fullEssential, fullOptional, ictReq, ictEssential, ictOptional

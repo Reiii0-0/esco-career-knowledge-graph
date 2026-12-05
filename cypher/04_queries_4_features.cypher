@@ -1,17 +1,16 @@
 // ============================================================================
-// Tahap 3: Kueri Cypher Empat Fitur Utama (Fokus Subgraf ICT & Skala Penuh)
+// Stage 3: Four-Feature Cypher Queries (ICT Subgraph & Full Scale)
 // ============================================================================
-// Parameter uji default (dapat diubah melalui :param di cypher-shell / Browser)
 :param targetOccupationLabel => 'software developer';
 :param targetOccupationUri => 'http://data.europa.eu/esco/occupation/f2b15a0e-e65a-438a-affb-29b9d50b77d1';
 :param targetOccupationUriB => 'http://data.europa.eu/esco/occupation/c40a2919-48a9-40ea-b506-1f34f693496d';
 :param userSkillLabels => ['computer programming', 'SQL', 'Python (computer programming)', 'ICT debugging tools', 'use software design patterns'];
 
 // ----------------------------------------------------------------------------
-// FITUR 1 (Naufaldi): Career Exploration & Hierarki ISCO
+// FEATURE 1 (Naufaldi): Career Exploration & ISCO Hierarchy
 // ----------------------------------------------------------------------------
 
-// Kueri 1A: Profil keterampilan suatu pekerjaan (essential ke optional)
+// Query 1A: Required skills for a target occupation ordered from essential to optional
 MATCH (o:Occupation)-[r:REQUIRES_SKILL]->(s:Skill)
 WHERE toLower(o.preferredLabel) = toLower($targetOccupationLabel)
 RETURN o.preferredLabel AS occupation,
@@ -24,7 +23,7 @@ RETURN o.preferredLabel AS occupation,
 ORDER BY r.weight DESC, s.preferredLabel ASC
 LIMIT 25;
 
-// Kueri 1B: Ringkasan statistik kompetensi suatu pekerjaan
+// Query 1B: Competency summary statistics for a target occupation
 MATCH (o:Occupation)-[r:REQUIRES_SKILL]->(s:Skill)
 WHERE toLower(o.preferredLabel) = toLower($targetOccupationLabel)
 RETURN o.preferredLabel AS occupation,
@@ -34,7 +33,7 @@ RETURN o.preferredLabel AS occupation,
        sum(CASE WHEN r.relationType = 'optional' THEN 1 ELSE 0 END) AS optionalCount,
        sum(r.weight) AS totalWeight;
 
-// Kueri 1C: Penelusuran rantai hierarki BROADER_THAN menuju induk ISCOGroup
+// Query 1C: Upward BROADER_THAN taxonomy traversal to parent ISCOGroup nodes
 MATCH path = (o:Occupation)-[:BROADER_THAN*1..5]->(g:ISCOGroup)
 WHERE toLower(o.preferredLabel) = toLower($targetOccupationLabel)
 RETURN o.preferredLabel AS occupation,
@@ -43,10 +42,10 @@ ORDER BY length(path) DESC
 LIMIT 1;
 
 // ----------------------------------------------------------------------------
-// FITUR 2 (Farikh): Career Recommendation Berbobot & Career Similarity
+// FEATURE 2 (Farikh): Weighted Career Recommendation & Career Similarity
 // ----------------------------------------------------------------------------
 
-// Kueri 2A: Rekomendasi pekerjaan ICT berbobot + Weighted Coverage
+// Query 2A: Weighted ICT career recommendations with Weighted Coverage
 MATCH (u:Skill)
 WHERE u.preferredLabel IN $userSkillLabels
 WITH collect(DISTINCT u.uri) AS userSkillUris
@@ -72,7 +71,7 @@ RETURN o.preferredLabel AS occupation,
 ORDER BY weightedScore DESC, weightedCoveragePct DESC, essentialMatched DESC, matchedCount DESC
 LIMIT 10;
 
-// Kueri 2B: Pekerjaan serumpun dengan irisan skill terbanyak & Jaccard Similarity
+// Query 2B: Similar ICT occupations ranked by shared skills and Jaccard similarity
 MATCH (o1:Occupation {uri: $targetOccupationUri})-[:REQUIRES_SKILL]->(s1:Skill)
 WITH o1, collect(DISTINCT s1.uri) AS setA
 MATCH (o1)-[:REQUIRES_SKILL]->(shared:Skill)<-[:REQUIRES_SKILL]-(o2:ICTOccupation)
@@ -89,10 +88,10 @@ ORDER BY sharedCount DESC, jaccardSimilarity DESC
 LIMIT 10;
 
 // ----------------------------------------------------------------------------
-// FITUR 3 (Zaky): Skill Gap Analysis & Related Skill Recommendation
+// FEATURE 3 (Zaky): Skill Gap Analysis & Related Skill Recommendation
 // ----------------------------------------------------------------------------
 
-// Kueri 3A: Daftar kesenjangan keterampilan (OWNED vs MISSING) + saran related skills
+// Query 3A: Prioritized skill gap breakdown (OWNED vs MISSING) with related skills
 MATCH (u:Skill)
 WHERE u.preferredLabel IN $userSkillLabels
 WITH collect(DISTINCT u.uri) AS userSkillUris
@@ -109,7 +108,7 @@ RETURN s.preferredLabel AS skill,
 ORDER BY status ASC, r.weight DESC, skill ASC
 LIMIT 30;
 
-// Kueri 3B: Ringkasan cakupan keterampilan (Skill Coverage & Weighted Coverage)
+// Query 3B: Skill Coverage and Weighted Coverage summary
 MATCH (u:Skill)
 WHERE u.preferredLabel IN $userSkillLabels
 WITH collect(DISTINCT u.uri) AS userSkillUris
@@ -130,10 +129,10 @@ RETURN o.preferredLabel AS targetOccupation,
        round(ownedWeight / totalWeight * 100, 2) AS weightedCoveragePct;
 
 // ----------------------------------------------------------------------------
-// FITUR 4 (Naufaldi): Career Path Exploration (Lintasan Multi-Hop Cypher)
+// FEATURE 4 (Naufaldi): Career Path Exploration (Multi-Hop Cypher Traversal)
 // ----------------------------------------------------------------------------
 
-// Kueri 4A: Keterampilan jembatan antara dua pekerjaan ICT (software developer vs web developer)
+// Query 4A: Shared bridge skills between two ICT occupations
 MATCH (o1:Occupation {uri: $targetOccupationUri})-[r1:REQUIRES_SKILL]->(s:Skill)
       <-[r2:REQUIRES_SKILL]-(o2:Occupation {uri: $targetOccupationUriB})
 RETURN o1.preferredLabel AS fromOccupation,
@@ -142,7 +141,7 @@ RETURN o1.preferredLabel AS fromOccupation,
        sum(CASE WHEN r1.relationType = 'essential' AND r2.relationType = 'essential' THEN 1 ELSE 0 END) AS bothEssential,
        collect(DISTINCT CASE WHEN r1.relationType = 'essential' AND r2.relationType = 'essential' THEN s.preferredLabel END)[0..10] AS sampleCoreBridges;
 
-// Kueri 4B: Penelusuran shortestPath konseptual melalui simpul Skill / RELATED_SKILL
+// Query 4B: Conceptual shortestPath traversal through Skill and RELATED_SKILL nodes
 MATCH (start:Occupation), (goal:Occupation)
 WHERE toLower(start.preferredLabel) = 'ict network engineer'
   AND toLower(goal.preferredLabel) = 'cyber incident responder'

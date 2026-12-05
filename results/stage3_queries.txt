@@ -1,4 +1,4 @@
-=== Menjalankan 04_queries_4_features.cypher pada neo4j_fp_esco ===
+=== Running 04_queries_4_features.cypher on neo4j_fp_esco ===
 occupation, iscoCode, skill, skillType, reuseLevel, requirement, weight
 "software developer", "2512.4", "ICT debugging tools", "knowledge", "sector-specific", "essential", 1.0
 "software developer", "2512.4", "analyse software specifications", "skill/competence", "sector-specific", "essential", 1.0

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Tahap 1 (Knowledge Acquisition): Ekstraksi dan pembersihan dataset ESCO v1.2.1.
+"""Stage 1 (Knowledge Acquisition): Extract and clean ESCO v1.2.1 CSV files.
 
-Menghasilkan berkas CSV bersih siap impor ke Neo4j (LOAD CSV) untuk:
-1. Skala penuh (data/full/): 3.039 :Occupation unik (dari 3.043 baris), 13.939 :Skill unik (dari 13.960 baris),
-   619 :ISCOGroup, 640 :SkillGroup, 126.051 REQUIRES_SKILL, 5.818 RELATED_SKILL, dan 24.467 BROADER_THAN.
-2. Subgraf ICT (data/ict/): rumpun ISCO 25xx & 35xx (97 pekerjaan, 1.158 keterampilan unik, 5.959 relasi).
+Generates clean CSV files ready for Neo4j LOAD CSV:
+1. Full scale (data/full/): 3,039 unique :Occupation nodes (from 3,043 rows),
+   13,939 unique :Skill nodes (from 13,960 rows), 619 :ISCOGroup, 640 :SkillGroup,
+   126,051 REQUIRES_SKILL, 5,818 RELATED_SKILL, and 24,467 BROADER_THAN edges.
+2. ICT subgraph (data/ict/): ISCO groups 25xx and 35xx (97 occupations,
+   1,158 unique skills, 5,959 REQUIRES_SKILL edges).
 """
 
 from __future__ import annotations
@@ -57,17 +59,17 @@ def write_csv(path: Path, fieldnames: list[str], rows: list[dict[str, str]]) -> 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Prepare clean ESCO v1.2.1 CSVs for Neo4j LOAD CSV.")
-    parser.add_argument("--zip-path", type=Path, default=DEFAULT_ZIP, help="Path ke arsip ZIP ESCO v1.2.1.")
+    parser.add_argument("--zip-path", type=Path, default=DEFAULT_ZIP, help="Path to ESCO v1.2.1 ZIP archive.")
     parser.add_argument(
         "--out-dir",
         type=Path,
         default=Path(__file__).resolve().parent.parent / "data",
-        help="Direktori keluaran CSV bersih.",
+        help="Output directory for cleaned CSVs.",
     )
     args = parser.parse_args()
 
     if not args.zip_path.is_file():
-        raise FileNotFoundError(f"Arsip ESCO tidak ditemukan: {args.zip_path}")
+        raise FileNotFoundError(f"ESCO archive not found: {args.zip_path}")
 
     with zipfile.ZipFile(args.zip_path) as zf:
         raw_occs = read_zip_csv(zf, "occupations_en.csv")
@@ -89,7 +91,6 @@ def main() -> None:
     ]
     ict_skill_uris = {clean_str(r["skillUri"]) for r in ict_occ_skill_rows_raw}
 
-    # 1. Occupations (deduplicated by URI)
     occ_fields = ["uri", "preferredLabel", "iscoGroup", "code", "description", "isIct"]
     full_occs_raw = [
         {
@@ -104,7 +105,6 @@ def main() -> None:
     ]
     full_occs, dup_occs = dedupe_by_uri(full_occs_raw)
 
-    # 2. Skills (deduplicated by URI)
     skill_fields = ["uri", "preferredLabel", "skillType", "reuseLevel", "description", "inIctSubgraph"]
     full_skills_raw = [
         {
@@ -119,7 +119,6 @@ def main() -> None:
     ]
     full_skills, dup_skills = dedupe_by_uri(full_skills_raw)
 
-    # 3. ISCOGroups & SkillGroups
     group_fields = ["uri", "code", "preferredLabel", "description"]
     full_isco_groups, dup_isco = dedupe_by_uri(
         [
@@ -144,7 +143,6 @@ def main() -> None:
         ]
     )
 
-    # 4. REQUIRES_SKILL
     req_fields = ["occupationUri", "skillUri", "relationType", "skillType", "weight"]
     full_occ_skills = [
         {
@@ -157,7 +155,6 @@ def main() -> None:
         for r in raw_occ_skills
     ]
 
-    # 5. RELATED_SKILL
     rel_fields = ["originalSkillUri", "relatedSkillUri", "relationType"]
     full_skill_rels = [
         {
@@ -168,7 +165,6 @@ def main() -> None:
         for r in raw_skill_rels
     ]
 
-    # 6. BROADER_THAN
     broader_fields = ["conceptType", "conceptUri", "broaderType", "broaderUri", "sourcePillar"]
     full_occ_broader = [
         {
@@ -191,7 +187,6 @@ def main() -> None:
         for r in raw_skill_broader
     ]
 
-    # Write full dataset
     full_dir = args.out_dir / "full"
     write_csv(full_dir / "occupations.csv", occ_fields, full_occs)
     write_csv(full_dir / "skills.csv", skill_fields, full_skills)
@@ -202,7 +197,6 @@ def main() -> None:
     write_csv(full_dir / "broader_occ.csv", broader_fields, full_occ_broader)
     write_csv(full_dir / "broader_skill.csv", broader_fields, full_skill_broader)
 
-    # Write self-contained ICT subgraph (97 occupations, 1158 skills, 5959 REQUIRES_SKILL)
     ict_occs = [r for r in full_occs if r["uri"] in ict_occ_uris]
     ict_skills = [r for r in full_skills if r["uri"] in ict_skill_uris]
     ict_req_skills = [r for r in full_occ_skills if r["occupationUri"] in ict_occ_uris]
@@ -215,7 +209,6 @@ def main() -> None:
     isco_uri_set = {r["uri"] for r in full_isco_groups}
     sg_uri_set = {r["uri"] for r in full_skill_groups}
 
-    # Include ISCO hierarchy edges connected to ICT occupations and their ISCOGroup ancestors
     occ_parent_map: dict[str, list[dict[str, str]]] = {}
     for r in full_occ_broader:
         occ_parent_map.setdefault(r["conceptUri"], []).append(r)
@@ -237,7 +230,6 @@ def main() -> None:
                         needed_isco_uris.add(dst)
                     queue.append(dst)
 
-    # Include SkillGroup hierarchy edges connected to ICT skills and their SkillGroup ancestors
     skill_parent_map: dict[str, list[dict[str, str]]] = {}
     for r in full_skill_broader:
         skill_parent_map.setdefault(r["conceptUri"], []).append(r)
