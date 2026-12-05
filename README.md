@@ -25,7 +25,8 @@ Setiap anggota mengeksekusi siklus *Knowledge-Based Engineering* (*Acquisition*,
 ├── docker-compose.yml               # Neo4j 5 + Graph Data Science (GDS 2.13.14)
 ├── run_cypher.sh                    # Helper eksekusi skrip Cypher ke kontainer
 ├── scripts/
-│   └── prepare_esco_csv.py          # Tahap 1: ekstraksi, deduplikasi URI, dan pembersihan ESCO v1.2.1
+│   ├── prepare_esco_csv.py          # Tahap 1: ekstraksi, deduplikasi URI, dan pembersihan ESCO v1.2.1
+│   └── verify_neo4j_platform.py     # Tahap 5: uji langsung ke Neo4j HTTP API & validasi silang CSV
 ├── data/
 │   ├── README.md                    # Dokumentasi dataset ICT vs skala penuh
 │   ├── audit_summary.json           # Ringkasan angka audit & deduplikasi
@@ -41,7 +42,9 @@ Setiap anggota mengeksekusi siklus *Knowledge-Based Engineering* (*Acquisition*,
 ├── results/
 │   ├── tahap2_integrity.txt         # Log verifikasi integritas Neo4j
 │   ├── tahap3_queries.txt           # Hasil eksekusi kueri 4 fitur
-│   └── tahap4_gds.txt               # Hasil eksperimen 8 metrik GDS
+│   ├── tahap4_gds.txt               # Hasil eksperimen 8 metrik GDS
+│   ├── tahap5_evaluation.json       # Bukti pengujian 4 lapisan terhadap Neo4j hidup
+│   └── tahap5_evaluation.md         # Ringkasan evaluasi profil & vonis klaim
 └── docs/
     ├── proposal/
     │   ├── main.typ                 # Sumber Typst proposal pengajuan topik FP
@@ -92,13 +95,16 @@ docker compose up -d
 
 # 5. Jalankan proyeksi & 8 algoritma/metrik GDS (Tahap 4)
 ./run_cypher.sh cypher/05_gds_analysis.cypher
+
+# 6. Jalankan verifikasi otomatis 4 lapisan di platform Neo4j (Tahap 5)
+python3 scripts/verify_neo4j_platform.py
 ```
 
 Buka **Neo4j Browser** pada `http://localhost:7474` dengan kredensial bawaan `neo4j` / `password123`.
 
 ---
 
-## Ringkasan Hasil Terverifikasi (Tahap 1–4)
+## Ringkasan Hasil Terverifikasi (Tahap 1–5)
 
 - **Integritas Data ([`results/tahap2_integrity.txt`](results/tahap2_integrity.txt)):**
   - Skala penuh: `3.039` `:Occupation`, `13.939` `:Skill`, `619` `:ISCOGroup`, `640` `:SkillGroup`, `126.051` `REQUIRES_SKILL` (`67.600` essential, `58.451` optional), `5.818` `RELATED_SKILL`, `3.648` `BROADER_THAN` (pekerjaan), `20.819` `BROADER_THAN` (keterampilan), `0` bobot tidak valid.
@@ -114,6 +120,9 @@ Buka **Neo4j Browser** pada `http://localhost:7474` dengan kredensial bawaan `ne
   - **Louvain Community:** Terbentuk `5` komunitas pada proyeksi pekerjaan ICT berbobot dengan *modularity* `0.2344`.
   - **Node Similarity (*Jaccard*):** Pasangan termirip adalah `data warehouse designer` & `database designer` (`0.885`), sedangkan tetangga termirip `software developer` adalah `ICT application developer` (`0.7304`).
   - **Shortest Path (Dijkstra):** `ICT network engineer` terhubung ke `cyber incident responder` dalam `2` hop melalui `information security strategy`.
+- **Pengujian Platform Neo4j 4 Lapisan ([`results/tahap5_evaluation.md`](results/tahap5_evaluation.md)):**
+  - `L1-INTEGRITY`, `L2-FUNCTIONAL-CSV`, `L3-GDS-CONSISTENCY`, dan `L4-SCENARIO-EVAL` semuanya berstatus **`VERIFIED`**.
+  - Evaluasi 4 profil uji menghasilkan `Precision@5`: Software Engineering `1.00`, Web Development `0.80`, Data Science & Database `1.00`, dan Network & Cyber Security `1.00`.
 
 ---
 
@@ -123,6 +132,6 @@ Buka **Neo4j Browser** pada `http://localhost:7474` dengan kredensial bawaan `ne
 - [x] **Tahap 2 (Minggu 12–13):** Skema Neo4j, impor penuh + penandaan subgraf ICT, dan verifikasi integritas
 - [x] **Tahap 3 (Minggu 14):** Implementasi dan pengujian kueri Cypher 4 fitur
 - [x] **Tahap 4 (Minggu 14):** Proyeksi graf dan eksperimen 8 algoritma/metrik Neo4j GDS
-- [ ] **Tahap 5 (Minggu 14–15):** Evaluasi 4 tahap (*Precision\@K*, validasi silang CSV, skenario profil)
+- [x] **Tahap 5 (Minggu 14–15):** Pengujian platform Neo4j 4 lapisan (*Precision\@K*, validasi silang CSV, skenario profil)
 - [ ] **Tahap 6 (Minggu 15):** Visualisasi Neo4j Bloom dan antarmuka demo
 - [ ] **Tahap 7 (Minggu 15–16):** Laporan akhir PDF dan presentasi final
