@@ -1,5 +1,5 @@
 // ============================================================================
-// Stage 6: Neo4j Browser Graph Visualization Queries (Exploration & Pathfinding)
+// Stage 6: Neo4j Browser & Bloom Graph Visualization Queries
 // Designed for interactive graph canvas exploration at http://localhost:7474
 // ============================================================================
 
@@ -11,6 +11,14 @@ RETURN p1, p2;
 // Viz 2: Shared essential skills bridge between software developer and web developer
 MATCH p = (o1:ICTOccupation {preferredLabel: 'software developer'})-[r1:REQUIRES_SKILL {relationType: 'essential'}]->(s:ICTSkill)<-[r2:REQUIRES_SKILL {relationType: 'essential'}]-(o2:ICTOccupation {preferredLabel: 'web developer'})
 RETURN p;
+
+// Viz 3: Louvain community summary across the 97 ICT occupations
+MATCH (o:ICTOccupation)
+WHERE o.ictCommunityId IS NOT NULL
+RETURN o.ictCommunityId AS communityId,
+       count(o) AS size,
+       collect(o.preferredLabel) AS occupations
+ORDER BY size DESC;
 
 // Viz 4: Multi-hop conceptual path from ICT network engineer to cyber incident responder
 MATCH p = shortestPath(

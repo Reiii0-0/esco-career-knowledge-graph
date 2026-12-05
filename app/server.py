@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lightweight HTTP server for Career Exploration & Pathfinding module."""
+"""Lightweight HTTP server and Neo4j query explorer for Stage 6 demo."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from neo4j_client import Neo4jHttpClient  # noqa: E402
 
 
 class CareerGraphService:
-    """Service encapsulating Career Exploration and Pathfinding workflows."""
+    """Deep module encapsulating the four ESCO Career Graph query workflows."""
 
     def __init__(self, client: Neo4jHttpClient) -> None:
         self._client = client
@@ -125,6 +125,84 @@ class CareerGraphService:
             "similar": similar,
         }
 
+    def recommend(self, skill_labels: list[str]) -> dict[str, Any]:
+        if not skill_labels:
+            raise ValueError("Provide at least one skill label.")
+        rows = self._client.query(
+            """
+            MATCH (u:Skill) WHERE u.preferredLabel IN $skills
+            WITH collect(DISTINCT u.uri) AS userUris
+            MATCH (o:ICTOccupation)-[rAll:REQUIRES_SKILL]->(sAll:Skill)
+            WITH userUris, o, sum(rAll.weight) AS totalW, count(DISTINCT sAll) AS totalS
+            MATCH (o)-[r:REQUIRES_SKILL]->(s:Skill)
+            WHERE s.uri IN userUris
+            WITH o, totalW, totalS,
+                 count(DISTINCT s) AS matchedCount,
+                 sum(CASE WHEN r.relationType = 'essential' THEN 1 ELSE 0 END) AS essentialMatched,
+                 sum(CASE WHEN r.relationType = 'optional' THEN 1 ELSE 0 END) AS optionalMatched,
+                 sum(r.weight) AS weightedScore
+            RETURN o.preferredLabel AS occupation,
+                   o.code AS iscoCode,
+                   matchedCount,
+                   essentialMatched,
+                   optionalMatched,
+                   weightedScore,
+                   round(weightedScore / totalW * 100, 2) AS weightedCoveragePct,
+                   round(toFloat(matchedCount) / totalS * 100, 2) AS skillCoveragePct
+            ORDER BY weightedScore DESC, weightedCoveragePct DESC, essentialMatched DESC, matchedCount DESC
+            LIMIT 12
+            """,
+            {"skills": skill_labels},
+        )
+        return {"inputCount": len(skill_labels), "recommendations": rows}
+
+    def gap(self, occupation_label: str, skill_labels: list[str]) -> dict[str, Any]:
+        summary_rows = self._client.query(
+            """
+            MATCH (u:Skill) WHERE u.preferredLabel IN $skills
+            WITH collect(DISTINCT u.uri) AS userUris
+            MATCH (o:ICTOccupation)-[r:REQUIRES_SKILL]->(s:Skill)
+            WHERE toLower(o.preferredLabel) = toLower($label)
+            WITH o, count(s) AS totalRequired, sum(r.weight) AS totalWeight,
+                 sum(CASE WHEN s.uri IN userUris THEN 1 ELSE 0 END) AS ownedCount,
+                 sum(CASE WHEN NOT (s.uri IN userUris) AND r.relationType = 'essential' THEN 1 ELSE 0 END) AS missingEssential,
+                 sum(CASE WHEN NOT (s.uri IN userUris) AND r.relationType = 'optional' THEN 1 ELSE 0 END) AS missingOptional,
+                 sum(CASE WHEN s.uri IN userUris THEN r.weight ELSE 0.0 END) AS ownedWeight
+            RETURN o.preferredLabel AS targetOccupation,
+                   o.code AS iscoCode,
+                   totalRequired,
+                   ownedCount,
+                   missingEssential,
+                   missingOptional,
+                   round(toFloat(ownedCount) / totalRequired * 100, 2) AS skillCoveragePct,
+                   round(ownedWeight / totalWeight * 100, 2) AS weightedCoveragePct
+            """,
+            {"label": occupation_label, "skills": skill_labels},
+        )
+        if not summary_rows:
+            raise LookupError(f"Occupation not found: {occupation_label}")
+
+        items = self._client.query(
+            """
+            MATCH (u:Skill) WHERE u.preferredLabel IN $skills
+            WITH collect(DISTINCT u.uri) AS userUris
+            MATCH (o:ICTOccupation)-[r:REQUIRES_SKILL]->(s:Skill)
+            WHERE toLower(o.preferredLabel) = toLower($label)
+            WITH s, r,
+                 CASE WHEN s.uri IN userUris THEN 'OWNED' ELSE 'MISSING' END AS status
+            OPTIONAL MATCH (s)-[:RELATED_SKILL]-(rel:Skill)
+            RETURN s.preferredLabel AS skill,
+                   s.skillType AS skillType,
+                   r.relationType AS requirement,
+                   r.weight AS weight,
+                   status,
+                   collect(DISTINCT rel.preferredLabel)[0..4] AS relatedSkills
+            ORDER BY status ASC, r.weight DESC, skill ASC
+            """,
+            {"label": occupation_label, "skills": skill_labels},
+        )
+        return {"summary": summary_rows[0], "items": items}
+
     def path(self, from_label: str, to_label: str) -> dict[str, Any]:
         if from_label.strip().lower() == to_label.strip().lower():
             raise ValueError("Origin and destination occupations must differ.")
@@ -197,6 +275,11 @@ def make_handler(service: CareerGraphService, html_path: Path) -> type[BaseHTTPR
             self.end_headers()
             self.wfile.write(body)
 
+        def _read_json(self) -> dict[str, Any]:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            return json.loads(raw.decode("utf-8"))
+
         def do_GET(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
             qs = parse_qs(parsed.query)
@@ -227,11 +310,31 @@ def make_handler(service: CareerGraphService, html_path: Path) -> type[BaseHTTPR
             except Exception as exc:
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
 
+        def do_POST(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            try:
+                body = self._read_json()
+                if parsed.path == "/api/recommend":
+                    skills = [str(s) for s in body.get("skills", [])]
+                    self._send_json(HTTPStatus.OK, service.recommend(skills))
+                elif parsed.path == "/api/gap":
+                    occ = str(body.get("occupation", "software developer"))
+                    skills = [str(s) for s in body.get("skills", [])]
+                    self._send_json(HTTPStatus.OK, service.gap(occ, skills))
+                else:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Endpoint not found"})
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            except LookupError as exc:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
+            except Exception as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+
     return Handler
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run ESCO Career Exploration & Pathfinding Explorer.")
+    parser = argparse.ArgumentParser(description="Run ESCO Career Knowledge Graph Explorer.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--neo4j-url", default="http://localhost:7474")
@@ -243,7 +346,7 @@ def main() -> None:
     service = CareerGraphService(client)
     html_path = Path(__file__).resolve().parent / "index.html"
     server = ThreadingHTTPServer((args.host, args.port), make_handler(service, html_path))
-    print(f"ESCO Career Exploration Explorer listening on http://{args.host}:{args.port}")
+    print(f"ESCO Career Explorer listening on http://{args.host}:{args.port}")
     server.serve_forever()
 
 
