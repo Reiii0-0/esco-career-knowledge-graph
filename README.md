@@ -1,18 +1,20 @@
 # ESCO Career Knowledge Graph & Skill Gap Analysis
 
-A career path recommendation and skill gap analysis system built with **ESCO v1.2.1**, **Neo4j 5**, and **Neo4j Graph Data Science (GDS)**. Developed for the Knowledge-Based Systems Engineering (RSBP) course at the Department of Informatics, Institut Teknologi Sepuluh Nopember (ITS), Surabaya (2026).
+A career path recommendation and skill gap analysis system built with **ESCO v1.2.1**, **Neo4j 5**, and **Neo4j Graph Data Science (GDS 2.13.14)**. Developed for the Knowledge-Based Systems Engineering (RSBP) course at the Department of Informatics, Institut Teknologi Sepuluh Nopember (ITS), Surabaya (2026).
 
 - **Course Lecturer:** Dr. Ir. Adhatus Solichah A., S.Kom., M.Sc.
+- **Final Report (PDF):** [`docs/report/Final_Report_ESCO_KG.pdf`](docs/report/Final_Report_ESCO_KG.pdf)
+- **End-to-End Test Report:** [`results/e2e_stage1_to_7_report.md`](results/e2e_stage1_to_7_report.md)
 
 ## Team Roles (Knowledge-Based Engineering Lifecycle)
 
 All three members executed all four KBE phases (Acquisition, Representation, Inference, Evaluation) on their assigned modules, while designing the graph schema and running integration checks together:
 
-| Member | Student ID | Module Focus | Core Responsibilities |
-|---|---|---|---|
-| **Farikh Muhammad Fauzan** | `5025241135` | Career Recommendation & Similarity | Weighted `REQUIRES_SKILL` scoring, Weighted Coverage, Jaccard `nodeSimilarity`, Louvain clustering, and `Precision@K` evaluation |
-| **Muhammad Zaky Zein** | `5025241148` | Skill Gap Analysis | `essential` (`1.0`) vs `optional` (`0.5`) modeling, `RELATED_SKILL` graph links, `OWNED`/`MISSING` partitioning, and Skill Coverage |
-| **Naufaldi Faqih Abimanyu** | `5025241184` | Career Exploration & Pathfinding | `BROADER_THAN` taxonomy (`:ISCOGroup`, `:SkillGroup`), bipartite and monopartite GDS projections, centrality metrics, PageRank, density, and Dijkstra paths |
+| Member | Student ID | GitHub | Module Focus | Core Responsibilities |
+|---|---|---|---|---|
+| **Farikh Muhammad Fauzan** | `5025241135` | [@Reiii0-0](https://github.com/Reiii0-0) | Career Recommendation & Similarity | Weighted `REQUIRES_SKILL` scoring, Weighted Coverage, Jaccard `nodeSimilarity`, Louvain clustering, and `Precision@K` evaluation |
+| **Muhammad Zaky Zein** | `5025241148` | [@Ctrl-Zack](https://github.com/Ctrl-Zack) | Skill Gap Analysis | `essential` (`1.0`) vs `optional` (`0.5`) modeling, `RELATED_SKILL` graph links, `OWNED`/`MISSING` partitioning, and Skill Coverage |
+| **Naufaldi Faqih Abimanyu** | `5025241184` | [@xaldinzz](https://github.com/xaldinzz) | Career Exploration & Pathfinding | `BROADER_THAN` taxonomy (`:ISCOGroup`, `:SkillGroup`), bipartite and monopartite GDS projections, centrality metrics, PageRank, density, and Dijkstra paths |
 
 ## Repository Structure
 
@@ -55,6 +57,7 @@ All three members executed all four KBE phases (Acquisition, Representation, Inf
 └── docs/
     ├── proposal/                    # Archived Indonesian course proposal
     └── report/
+        ├── figures/                 # Seven verified Neo4j Browser and Explorer UI screenshots
         ├── main.typ                 # Stage 7 Typst source (English)
         └── Final_Report_ESCO_KG.pdf # Compiled Stage 7 final report PDF
 ```
@@ -104,15 +107,30 @@ Neo4j Browser is available at `http://localhost:7474` (`neo4j` / `password123`),
 - **GDS Topology (`results/stage4_gds.txt`):** Monopartite ICT occupation network forms `1` connected component with density `0.6757` (vs `0.0531` bipartite ICT and `0.0030` full ESCO), Louvain modularity `0.2344` across `5` communities, and exact Jaccard agreement (`0.7304` between `software developer` and `ICT application developer`).
 - **Student Profile Evaluation (`Precision@5`):** Software Engineering `1.00`, Web Development `0.80`, Data Science & Database `1.00`, and Network & Cyber Security `1.00`.
 
+## Graph Schema & Explorer API
+
+- **Node Labels:** `:Occupation` (`3,039`, `97` labeled `:ICTOccupation`), `:Skill` (`13,939`, `1,158` labeled `:ICTSkill`), `:ISCOGroup` (`619`), and `:SkillGroup` (`640`).
+- **Relationship Types:** `:REQUIRES_SKILL` (`126,051`, weighted `1.0` for `essential` and `0.5` for `optional`), `:RELATED_SKILL` (`5,818`), and `:BROADER_THAN` (`24,467`).
+- **Explorer Endpoints (`app/server.py`):**
+
+| Method & Path | Purpose | Backing Cypher / GDS |
+|---|---|---|
+| `GET /api/health` | Live Neo4j node count check | Cypher node counts (`:Occupation`, `:ICTOccupation`, `:ICTSkill`) |
+| `GET /api/metadata` | Occupation and skill dropdown catalog | `ictCommunityId`, `ictDegreeOut`, and `ictDegreeIn` |
+| `GET /api/explore?occupation=...` | Role profile, ISCO parent chain, and skill list | Parameterized `1A-1C` traversal |
+| `POST /api/recommend` | Weighted role ranking from input skills | `2A-2B` Weighted Coverage and Jaccard similarity |
+| `POST /api/gap` | `OWNED` vs `MISSING` skill breakdown | `3A-3B` gap prioritization and `RELATED_SKILL` |
+| `GET /api/path?from=...&to=...` | Conceptual shortest path between ICT roles | `4A-4B` shared bridges and shortest path traversal |
+
 ## Stage Completion Checklist
 
 - [x] **Stage 1 (Week 12):** ESCO v1.2.1 extraction, URI deduplication, and CSV audit
-- [x] **Stage 2 (Week 12–13):** Neo4j schema, full import with ICT labels, and integrity checks
+- [x] **Stage 2 (Week 12-13):** Neo4j schema, full import with ICT labels, and integrity checks
 - [x] **Stage 3 (Week 14):** Four-feature parameterized Cypher implementation
 - [x] **Stage 4 (Week 14):** Five GDS projections and eight topology/similarity/path metrics
-- [x] **Stage 5 (Week 14–15):** Four-layer live Neo4j verification and profile evaluation
+- [x] **Stage 5 (Week 14-15):** Four-layer live Neo4j verification and profile evaluation
 - [x] **Stage 6 (Week 15):** Neo4j Browser visualization pack and web Career Explorer UI
-- [x] **Stage 7 (Week 15–16):** Final English Typst report PDF and Stage 1–7 end-to-end test suite
+- [x] **Stage 7 (Week 15-16):** Final English Typst report PDF and Stage 1-7 end-to-end test suite
 
 ## Visual Evidence
 
@@ -124,6 +142,10 @@ All seven verified screenshots live under `docs/report/figures/` and appear in [
 
 ![Software developer ego network in Neo4j Browser](docs/report/figures/fig1_neo4j_software_dev_graph.png)
 
+**Shared Essential Skill Bridges (`software developer` and `web developer`)**
+
+![Shared essential skill bridges in Neo4j Browser](docs/report/figures/fig2_neo4j_shared_bridges.png)
+
 **Weighted 2-Hop Career Transition (`ICT network engineer` to `cyber incident responder`)**
 
 ![Weighted two-hop career path in Neo4j Browser](docs/report/figures/fig3_neo4j_career_path.png)
@@ -133,6 +155,10 @@ All seven verified screenshots live under `docs/report/figures/` and appear in [
 **Career Exploration View (`software developer`)**
 
 ![Career exploration view in Explorer UI](docs/report/figures/fig4_explorer_explore.png)
+
+**Weighted Career Recommendation View**
+
+![Weighted career recommendation view in Explorer UI](docs/report/figures/fig5_explorer_recommend.png)
 
 **Prioritized Skill Gap Analysis (`5 / 108`, `4.63%`, `6.06%`)**
 
